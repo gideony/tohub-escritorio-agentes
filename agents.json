@@ -1,0 +1,158 @@
+{
+  "agents": [
+    {
+      "color": "#f59e0b",
+      "hair": "#2b2118",
+      "hairStyle": "curly",
+      "id": "orquestrador",
+      "name": "Orquestrador",
+      "role": "Coordena as frentes e valida a entrega",
+      "skin": "#c68642",
+      "status": "trabalhando",
+      "task": "Coordenando as frentes da equipe"
+    },
+    {
+      "color": "#38bdf8",
+      "hair": "#5b3a1e",
+      "hairStyle": "long",
+      "id": "requisitos",
+      "name": "Analista de Requisitos",
+      "role": "Histórias, regras e critérios de aceite",
+      "skin": "#f1c27d",
+      "status": "aguardando",
+      "task": "Aguardando revisão dos critérios"
+    },
+    {
+      "color": "#a78bfa",
+      "hair": "#111827",
+      "hairStyle": "short",
+      "id": "arquiteto",
+      "name": "Arquiteto",
+      "role": "Módulos, integrações e concordância entre telas",
+      "skin": "#8d5524",
+      "status": "trabalhando",
+      "task": "Desenhando a arquitetura do módulo"
+    },
+    {
+      "color": "#f472b6",
+      "hair": "#ec4899",
+      "hairStyle": "long",
+      "id": "design-ux",
+      "name": "Design / UX",
+      "role": "Telas, estados, contraste e microcopy",
+      "skin": "#ffdbac",
+      "status": "concluido",
+      "task": "Nova tela aprovada"
+    },
+    {
+      "color": "#34d399",
+      "hair": "#1f2937",
+      "hairStyle": "bun",
+      "id": "banco-dados",
+      "name": "Banco de Dados",
+      "role": "Tabelas, migrations e isolamento por empresa",
+      "skin": "#e0ac69",
+      "status": "livre",
+      "task": ""
+    },
+    {
+      "color": "#60a5fa",
+      "hair": "#111827",
+      "hairStyle": "spiky",
+      "id": "back-end",
+      "name": "Back-end",
+      "role": "Lógica de servidor e funções",
+      "skin": "#c68642",
+      "status": "trabalhando",
+      "task": "Implementando a função do servidor"
+    },
+    {
+      "color": "#fb923c",
+      "hair": "#b45309",
+      "hairStyle": "curly",
+      "id": "front-end",
+      "name": "Front-end",
+      "role": "Telas e componentes",
+      "skin": "#f1c27d",
+      "status": "trabalhando",
+      "task": "Montando os componentes da tela"
+    },
+    {
+      "color": "#2dd4bf",
+      "hair": "#0f766e",
+      "hairStyle": "long",
+      "id": "tempo-real",
+      "name": "Tempo Real e Chat",
+      "role": "Sincronização ao vivo, mensagens e anexos",
+      "skin": "#8d5524",
+      "status": "livre",
+      "task": ""
+    },
+    {
+      "color": "#facc15",
+      "hair": "#7c2d12",
+      "hairStyle": "short",
+      "id": "qa",
+      "name": "QA / Testes",
+      "role": "Testes e casos de borda",
+      "skin": "#ffdbac",
+      "status": "aguardando",
+      "task": "Aguardando a entrega para testar"
+    },
+    {
+      "color": "#f87171",
+      "hair": "#111827",
+      "hairStyle": "bun",
+      "id": "seguranca",
+      "name": "Segurança e Privacidade",
+      "role": "Permissões, vazamentos e LGPD",
+      "skin": "#e0ac69",
+      "status": "bloqueado",
+      "task": "Bloqueado: aguardando definição de permissão"
+    },
+    {
+      "color": "#94a3b8",
+      "hair": "#374151",
+      "hairStyle": "short",
+      "id": "revisor",
+      "name": "Revisor de Código",
+      "role": "Diff, duplicação e escopo",
+      "skin": "#c68642",
+      "status": "aguardando",
+      "task": "Revisando o diff da entrega"
+    },
+    {
+      "color": "#4ade80",
+      "hair": "#14532d",
+      "hairStyle": "cap",
+      "id": "devops",
+      "name": "DevOps",
+      "role": "Build, ambientes e deploy",
+      "skin": "#f1c27d",
+      "status": "trabalhando",
+      "task": "Preparando o ambiente de deploy"
+    },
+    {
+      "color": "#e879f9",
+      "hair": "#86198f",
+      "hairStyle": "long",
+      "id": "documentacao",
+      "name": "Documentação",
+      "role": "README, changelog e decisões",
+      "skin": "#ffdbac",
+      "status": "concluido",
+      "task": "Changelog publicado"
+    },
+    {
+      "color": "#fda4af",
+      "hair": "#111827",
+      "hairStyle": "curly",
+      "id": "verificar-entrega",
+      "name": "Verificar Entrega",
+      "role": "Checklist final de testes, build e diff",
+      "skin": "#8d5524",
+      "status": "livre",
+      "task": ""
+    }
+  ]
+}
