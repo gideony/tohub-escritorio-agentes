@@ -12,7 +12,11 @@ balão de estado e tarefa visível ao clicar.
 A arte é 100% original, desenhada em código (SVG). Sem dependências e sem build:
 é só HTML, CSS e JavaScript.
 
-## Como rodar
+## Abrir no navegador
+
+**https://gideony.github.io/tohub-escritorio-agentes/**
+
+## Como rodar localmente
 
 Sirva a pasta com qualquer servidor estático (o `agents.json` é carregado via
 `fetch`, então abrir o `index.html` direto do disco não funciona):
