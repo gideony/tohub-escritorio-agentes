@@ -1,15 +1,67 @@
 "use strict";
-/* Escritório dos Agentes v3 — aplicação standalone, sem dependências.
-   Andar aberto único em pixel-art isométrico 2:1, arte 100% original
-   desenhada em código (SVG). Dados em agents.json; alterações locais
-   salvas no localStorage do navegador. Nada é simulado: os status só
-   mudam quando o usuário muda. */
+/* Escritório dos Agentes v6 — aplicação standalone, sem dependências.
+   v6: personagens e baias 28% maiores em relação à cena (escala
+   relativa 1,28; coordenação 1,40), andar recompactado (19x17 tiles,
+   corredor de 1,9 tile, reunião/café enxutos, sem quadrantes vazios) e
+   enquadramento pelo conteúdo: no desktop a cena preenche a altura
+   cortando só as pontas vazias do losango; no celular em retrato o
+   enquadramento inicial foca ~44% da largura (arrastar/zoom revelam o
+   resto), sem as faixas vazias enormes da v5.
+   Andar aberto único isométrico (tile 58x26, ~2:1) desenhado num canvas
+   único só com sprites (drawImage, imageSmoothing desligado): nenhum
+   objeto da cena é desenhado com formas em código — piso, corredor,
+   móveis e personagens são sprites; sombra de contato, anel de seleção,
+   rótulos de zona e plaquinhas são UI.
+   Dados em agents.json; alterações locais no localStorage. Nada é
+   simulado: os status só mudam quando o usuário muda.
+
+   ===== ATLAS ESPERADO (preferencial): assets/atlas.json + assets/atlas.png
+   Formato principal (gerado por assets/gerar_assets.py):
+     { meta:{image:"atlas.png", size:[w,h]},
+       sprites:{ "<chave>": {x,y,w,h, anchor:[ax,ay], sourceSize, trim,
+                             baiaOffset?:[88,84]} },
+       agentes:{ "<id>": {sentado, pe:{NE,SE,SO,NO}, anda:{NE:[4],...},
+                          cadeiraCostas, cadeiraFrente} },
+       extras:[...], baia:{canvas:[360,300], sentadoOffset:[98,84]} }
+   Desenho: drawImage(img, s.x,s.y,s.w,s.h, px-s.anchor[0]*esc,
+   py-s.anchor[1]*esc, s.w*esc, s.h*esc). Também aceitos, por robustez:
+   {frames:{...}} / chaves no topo, anchor como {x,y} ou anchorX/anchorY,
+   frame aninhado {frame:{x,y,w,h}} e lista {sprites:[{name,x,y,w,h}]}.
+
+   Chaves usadas (com aliases de reserva entre parênteses):
+   - Baia 360x300, âncora = canto superior esquerdo do canvas da baia
+     (sobrepor todas no mesmo ponto monta a baia; vértice norte do piso
+     em (180,130) do canvas): piso, divisoria-esq, divisoria-dir, mesa,
+     monitores, teclado, planta, cadeira-costas, cadeira-frente.
+   - Por agente (recoloridos): agentes/<id>/sentado (baiaOffset [98,84]
+     a partir do canto da baia), agentes/<id>/pe-{NE,SE,SO,NO} e
+     agentes/<id>/anda-{NE,SE,SO,NO}-{1..4} (âncora nos pés),
+     agentes/<id>/cadeira-costas, agentes/<id>/cadeira-frente.
+     Reserva genérica: personagem/sentado, personagem/pe-<dir>,
+     personagem/anda-<dir>-<n> (aliases: personagem-sentado, sentado,
+     pe-<dir>, anda-<dir>-<n>, agente-<id>-... etc.).
+   - Extras (âncora = centro da base no piso): extras/whiteboard,
+     extras/mesa-reuniao, extras/cadeira-reuniao-{costas,frente},
+     extras/bancada-cafe, extras/cafeteira, extras/sofa,
+     extras/poltrona, extras/mesa-cafe, extras/estante,
+     extras/planta-chao, extras/alerta-bloqueado (âncora no centro) e
+     tiles de piso 116x52 (âncora no centro): extras/piso-claro,
+     extras/piso-escuro, extras/piso-corredor.
+     (aliases: whiteboard, mesa-reuniao, bancada-cafe, sofa, piso-...)
+
+   ===== FALLBACK (atlas ausente/incompleto): sprites individuais com as
+   mesmas chaves lógicas, procurados em assets/sprites/<arquivo> e, só em
+   localhost/file (desenvolvimento), em
+   ../tohub-escritorio-agentes-prints/baia-v5/sprites/<arquivo>
+   (piso.png, mesa.png, personagem/sentado.png, personagem/pe-SE.png...).
+   Extras sem sprite individual caem para móveis da baia equivalentes ou
+   são omitidos — a cena nunca quebra por falta de um sprite. */
 
 const STATUSES = {
-  trabalhando: { label: "Trabalhando", short: "Trabalhando", color: "#57c46a", place: "na própria mesa" },
-  aguardando:  { label: "Aguardando revisão", short: "Aguardando", color: "#e0a83c", place: "junto ao whiteboard" },
-  bloqueado:   { label: "Bloqueado", short: "Bloqueado", color: "#e05a4e", place: "perto da coordenação" },
-  concluido:   { label: "Concluído", short: "Concluído", color: "#4fb3bf", place: "no canto café" },
+  trabalhando: { label: "Trabalhando", short: "Trabalhando", color: "#57c46a", place: "sentado na própria baia" },
+  aguardando:  { label: "Aguardando revisão", short: "Aguardando", color: "#e0a83c", place: "na reunião / whiteboard" },
+  bloqueado:   { label: "Bloqueado", short: "Bloqueado", color: "#e05a4e", place: "em alerta na própria baia" },
+  concluido:   { label: "Concluído", short: "Concluído", color: "#4fb3bf", place: "descansando no café" },
   livre:       { label: "Livre", short: "Livre", color: "#93a3b5", place: "no canto café" },
 };
 const SHORT = {
@@ -20,14 +72,12 @@ const SHORT = {
   "documentacao":"Documentação","verificar-entrega":"Verif. Entrega",
 };
 const SHORT_MOBILE = {
-  "orquestrador":"Orquestr.","requisitos":"Requis.","arquiteto":"Arquit.",
-  "design-ux":"Design","banco-dados":"Banco","back-end":"Back-end",
-  "front-end":"Front","tempo-real":"T. Real","qa":"QA",
-  "seguranca":"Segur.","revisor":"Revisor","devops":"DevOps",
-  "documentacao":"Docum.","verificar-entrega":"Entrega",
+  "orquestrador":"Orq.","requisitos":"Req.","arquiteto":"Arq.",
+  "design-ux":"Design","banco-dados":"Banco","back-end":"Back",
+  "front-end":"Front","tempo-real":"T.Real","qa":"QA",
+  "seguranca":"Seg.","revisor":"Rev.","devops":"DevOps",
+  "documentacao":"Doc.","verificar-entrega":"Entrega",
 };
-/* celular estreito (≤480px): HUD compacto, diálogo recolhido e cena
-   enquadrada pela largura útil; desktop/tablet seguem como estavam */
 const isMobileViewport = () => {
   const stage = document.querySelector("#stage");
   return !!stage && stage.clientWidth > 0 && stage.clientWidth <= 480;
@@ -38,35 +88,173 @@ let agents = [];
 let moves = [];
 let zoom = 1, panX = 0, panY = 0;
 let selectedId = null;
-let panelMode = "default"; // default | agent | dispatch | team | moves | help | settings
-const positions = {};   // id -> {a, b} onde o personagem está agora (grade)
-const facing = {};      // id -> 1 (direita) | -1 (esquerda) ao andar
-const walks = {};       // id -> {pts, seg, speed, view}
-const agentNodes = {};
+let deliveryFxCount = 0;
+let daypart = "dia";
+let panelMode = "default";
+const positions = {};
+const walks = {};
 const plateNodes = {};
-let lastSortAt = 0;
-let layout = {};        // id -> destino/pose do status atual
-let prevSlots = {};     // id -> chave do lugar ocupado (estabilidade)
-let walkRaf = null, walkLast = 0;
+let layout = {};
+let prevSlots = {};
 const reducedMotion = () =>
   window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const OUT = "#1d2733"; // contorno universal do pixel art
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function mix(hex1, hex2, t) {
+  const a = parseInt(hex1.slice(1), 16), b = parseInt(hex2.slice(1), 16);
+  const c = [16, 8, 0].map((s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
 
-/* ================= projeção isométrica 2:1 =================
-   Grade: a = eixo sudeste (desce p/ direita), b = eixo sudoeste
-   (desce p/ esquerda). Tile 72x36. Andar de 23 x 17 lajotas. */
-const GA = 23, GB = 17, TW = 72, TH = 36;
-const OX = 660, OY = 132;               // vértice norte do piso
-const VW = 1536, VH = 920;              // viewBox
-const iso = (a, b) => ({ x: OX + (a - b) * TW / 2, y: OY + (a + b) * TH / 2 });
+/* ================= projeção isométrica =================
+   a = eixo sudeste (desce p/ direita), b = sudoeste (desce p/ esquerda).
+   Tile 58x26 (sprite nativo: baia 3x3 tiles = 360x300, personagem em
+   pé ~110px). v6 desenha baias/personagens/móveis em escala relativa
+   1,28 (coordenação 1,40) sobre um andar recompactado de 19x17 tiles:
+   pitch entre baias 3,7 (a) x 3,6 (b), corredor central de 1,9 tile
+   b ∈ [7.35, 9.25], reunião e café enxutos nas pontas leste. O ganho
+   de tela vem da escala relativa + do enquadramento pelo conteúdo
+   (FOCUS), não só de zoom: a soma GA+GB sobe só 33 -> 36 (+9%)
+   enquanto baia/personagem sobem 28%. */
+const GA = 19, GB = 17, TW = 58, TH = 26;
+const OX = 1024, OY = 190;
+const VW = 2248, VH = 1236;
+const BAIA_SCALE = 1.28;   // escala relativa de baia/personagem/móveis
+const CHAR_SCALE = 1.28;   // personagem em pé / andando
+const iso = (a, b) => ({ x: OX + (a - b) * TW, y: OY + (a + b) * TH });
 const depthOf = (a, b) => a + b;
+const CORRIDOR = { b1: 7.35, b2: 9.25 };
+/* retângulo do mundo com o conteúdo (baias, zonas, cabeças/plaquinhas);
+   as pontas do losango do piso fora dele são piso vazio e podem sair
+   do enquadramento inicial */
+const FOCUS = { cx: 1178, cy: 572, w: 1900, h: 1100 };
+
+/* ================= postos e zonas =================
+   13 cubículos + sala de coordenação do Orquestrador (baia maior, com
+   tapete, poltrona de visitante e planta). Status define o lugar:
+   trabalhando sentado na baia, bloqueado em pé na própria baia com
+   alerta, aguardando na reunião/whiteboard, livre/concluído no café.
+   (a,b) = vértice norte do módulo 3x3. */
+const POSTS = {
+  // fileira norte (b=0.15): 5 cubículos
+  "requisitos":        { a: 0.15,  b: 0.15 },
+  "arquiteto":         { a: 3.85,  b: 0.15 },
+  "design-ux":         { a: 7.55,  b: 0.15 },
+  "back-end":          { a: 11.25, b: 0.15 },
+  "front-end":         { a: 14.95, b: 0.15 },
+  // fileira norte 2 (b=3.75): 3 cubículos + reunião/whiteboard a leste
+  "tempo-real":        { a: 0.15,  b: 3.75 },
+  "qa":                { a: 3.85,  b: 3.75 },
+  "banco-dados":       { a: 7.55,  b: 3.75 },
+  // sul do corredor (b=9.25): coordenação maior + 3 cubículos + café
+  "orquestrador":      { a: 0.15,  b: 9.25, scale: 1.40, director: true },
+  "seguranca":         { a: 4.55,  b: 9.25 },
+  "revisor":           { a: 8.25,  b: 9.25 },
+  "devops":            { a: 11.95, b: 9.25 },
+  // fileira sul (b=12.85): 2 cubículos + descanso do café a leste
+  "documentacao":      { a: 4.55,  b: 12.85 },
+  "verificar-entrega": { a: 8.25,  b: 12.85 },
+};
+const postScale = (post) => post.scale || BAIA_SCALE;
+function baiaTopLeft(post) {
+  const s = postScale(post), p = iso(post.a, post.b);
+  return { x: p.x - 180 * s, y: p.y - 130 * s };
+}
+const chairSpot = (post) => {
+  const s = postScale(post);
+  return { a: post.a + 1.57 * s, b: post.b + 2.08 * s };
+};
+const blockedSpot = (post) => {
+  const s = postScale(post);
+  return { a: post.a + 0.72 * s, b: post.b + 2.42 * s };
+};
+
+/* lugares em pé por status (ordem = preferência); dir = para onde olha */
+const SPOTS = {
+  aguardando: [ // reunião / whiteboard (a 11.3..18.8, b 3.75..7.35) + transbordo no corredor
+    { a: 16.9,  b: 5.6,  dir: "NE" },
+    { a: 12.6,  b: 4.7,  dir: "SE" },
+    { a: 12.75, b: 6.2,  dir: "NE" },
+    { a: 15.6,  b: 6.5,  dir: "NO" },
+    { a: 11.95, b: 5.5,  dir: "SE" },
+    { a: 16.2,  b: 4.35, dir: "SO" },
+    { a: 14.1,  b: 6.75, dir: "NE" },
+    { a: 18.0,  b: 6.7,  dir: "SO" },
+    { a: 12.3,  b: 8.15, dir: "SE" },
+    { a: 14.0,  b: 8.3,  dir: "NE" },
+    { a: 15.7,  b: 8.15, dir: "NO" },
+    { a: 17.4,  b: 8.3,  dir: "SO" },
+    { a: 18.35, b: 8.1,  dir: "SO" },
+    { a: 13.1,  b: 8.85, dir: "SE" },
+    { a: 16.5,  b: 8.85, dir: "NE" },
+    { a: 10.9,  b: 8.25, dir: "SE" },
+  ],
+  cafe: [ // bancada (leste, b 9.25..12.85) + descanso (sudeste)
+    { a: 16.1,  b: 11.3, dir: "SE" },
+    { a: 17.3,  b: 12.4, dir: "NO" },
+    { a: 13.2,  b: 13.6, dir: "SE" },
+    { a: 18.15, b: 13.9, dir: "SO" },
+    { a: 15.9,  b: 13.3, dir: "NE" },
+    { a: 14.2,  b: 14.6, dir: "SO" },
+    { a: 17.1,  b: 15.1, dir: "SE" },
+    { a: 18.3,  b: 15.6, dir: "NO" },
+    { a: 16.0,  b: 16.15, dir: "SE" },
+    { a: 12.7,  b: 16.15, dir: "SE" },
+    { a: 17.7,  b: 16.3, dir: "SO" },
+    { a: 14.5,  b: 16.1, dir: "NO" },
+    { a: 15.5,  b: 10.35, dir: "SE" },
+    { a: 18.45, b: 12.1, dir: "SO" },
+    { a: 15.3,  b: 15.2, dir: "NE" },
+    { a: 13.6,  b: 12.6, dir: "SE" },
+    { a: 17.6,  b: 10.5, dir: "SO" },
+    { a: 13.0,  b: 15.2, dir: "NE" },
+  ],
+};
+function computeLayout() {
+  const byStatus = {};
+  for (const a of agents) (byStatus[a.status] = byStatus[a.status] || []).push(a);
+  const map = {}, nextSlots = {}, takenPos = [];
+  const farEnough = (a, b) => takenPos.every((p) => Math.hypot(p.a - a, p.b - b) >= 1.08);
+  for (const a of [...(byStatus.trabalhando || []), ...(byStatus.bloqueado || [])]) {
+    const post = POSTS[a.id];
+    if (!post) continue;
+    const seated = a.status === "trabalhando";
+    const c = seated ? chairSpot(post) : blockedSpot(post);
+    map[a.id] = { a: c.a, b: c.b, pose: seated ? "sentado" : "pe", dir: "SE", key: `mesa:${a.id}` };
+    nextSlots[a.id] = map[a.id].key;
+    takenPos.push(c);
+  }
+  const groups = [
+    ["aguardando", byStatus.aguardando || []],
+    ["cafe", [...(byStatus.concluido || []), ...(byStatus.livre || [])]],
+  ];
+  for (const [cat, list] of groups) {
+    const pool = SPOTS[cat].map((s, i) => ({ ...s, key: `${cat}:${i}` }));
+    const used = new Set(), assigned = new Map();
+    for (const a of list) {
+      const spot = pool.find((sp) => sp.key === prevSlots[a.id] && !used.has(sp.key) && farEnough(sp.a, sp.b));
+      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
+    }
+    for (const a of list) {
+      if (assigned.has(a.id)) continue;
+      const spot = pool.find((sp) => !used.has(sp.key) && farEnough(sp.a, sp.b))
+        || pool.find((sp) => !used.has(sp.key));
+      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
+    }
+    for (const a of list) {
+      const spot = assigned.get(a.id);
+      if (!spot) continue;
+      map[a.id] = { a: spot.a, b: spot.b, pose: "pe", dir: spot.dir || "SE", key: spot.key };
+      nextSlots[a.id] = spot.key;
+    }
+  }
+  prevSlots = nextSlots;
+  return map;
+}
 
 /* ================= estado ================= */
 async function loadState() {
-  const res = await fetch("agents.json");
+  const res = await fetch("agents.json?v=9");
   const data = await res.json();
   agents = data.agents;
   try {
@@ -76,8 +264,7 @@ async function loadState() {
       agents = agents.map((a) => {
         const s = byId[a.id];
         if (!s || !STATUSES[s.status]) return a;
-        return { ...a, status: s.status,
-                 task: typeof s.task === "string" ? s.task : a.task };
+        return { ...a, status: s.status, task: typeof s.task === "string" ? s.task : a.task };
       });
       moves = Array.isArray(saved.moves) ? saved.moves : [];
     }
@@ -103,10 +290,12 @@ function counts() {
 function setAgent(id, status, task, moveText) {
   const a = agents.find((x) => x.id === id);
   if (!a) return;
+  const prevStatus = a.status;
   a.status = status;
   if (task !== undefined) a.task = task;
   if (moveText) logMove(moveText);
   saveState(); render();
+  if (status === "concluido" && prevStatus !== "concluido") spawnDeliveryFx(a);
 }
 function toast(msg) {
   const t = $("#toast");
@@ -115,845 +304,411 @@ function toast(msg) {
   toast._h = setTimeout(() => t.classList.add("hidden"), 3200);
 }
 
-/* ================= helpers de desenho ================= */
-const P = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-function poly(pts, fill, extra = "") {
-  return `<polygon points="${P(pts)}" fill="${fill}" stroke="${OUT}" stroke-width="2" stroke-linejoin="miter" ${extra}/>`;
+/* ================= sprites: atlas + fallback ================= */
+const SPRITES = new Map(); // chave -> {img,x,y,w,h,ax,ay,baiaOffset}
+let atlasMode = "nenhum";  // atlas | individual | hibrido | nenhum
+let drawnSprites = 0;
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
-const R = (x, y, w, h, fill, extra = "") =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-    .map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
-  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
-}
-function mix(hex1, hex2, t) {
-  const a = parseInt(hex1.slice(1), 16), b = parseInt(hex2.slice(1), 16);
-  const c = [16, 8, 0].map((s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t));
-  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
-}
-/* caixa isométrica na grade: canto (a,b), largura w (eixo a), profundidade
-   d (eixo b), altura h em px verticais. Luz do NO: topo claro, face SO
-   média, face SE escura. */
-function isoBox(a, b, w, d, h, top, sw, se, z = 0) {
-  const c1 = iso(a, b), c2 = iso(a + w, b), c3 = iso(a + w, b + d), c4 = iso(a, b + d);
-  const up = (p) => ({ x: p.x, y: p.y - z - h });
-  const dn = (p) => ({ x: p.x, y: p.y - z });
-  return poly([dn(c4), dn(c3), up(c3), up(c4)], sw) +
-         poly([dn(c2), dn(c3), up(c3), up(c2)], se) +
-         poly([up(c1), up(c2), up(c3), up(c4)], top);
-}
-/* painel vertical ao longo de um segmento da grade (divisória, parede) */
-function isoWall(a1, b1, a2, b2, h, fill, cap) {
-  const p1 = iso(a1, b1), p2 = iso(a2, b2);
-  const t1 = { x: p1.x, y: p1.y - h }, t2 = { x: p2.x, y: p2.y - h };
-  return poly([p1, p2, t2, t1], fill) +
-    `<line x1="${t1.x}" y1="${t1.y}" x2="${t2.x}" y2="${t2.y}" stroke="${cap || fill}" stroke-width="5"/>` +
-    `<line x1="${t1.x}" y1="${t1.y}" x2="${t2.x}" y2="${t2.y}" stroke="${OUT}" stroke-width="1.6"/>`;
-}
-function shadowAt(a, b, rx, op = 0.26) {
-  const p = iso(a, b);
-  return `<ellipse cx="${p.x}" cy="${p.y + 3}" rx="${rx}" ry="${rx * 0.34}" fill="#141c28" opacity="${op}"/>`;
-}
-/* transform de plano vertical: origem na grade, eixo u = "a" ou "b",
-   coordenadas locais (u em px ao longo do eixo, v em px para cima) */
-function planeMatrix(a, b, axis, z = 0) {
-  const p = iso(a, b);
-  const u = axis === "a" ? { x: 0.894, y: 0.447 } : { x: -0.894, y: 0.447 };
-  return `matrix(${u.x} ${u.y} 0 -1 ${p.x.toFixed(1)} ${(p.y - z).toFixed(1)})`;
-}
-function mug(x, y, color = "#e8e2d4", s = 1) {
-  return `<g><path class="steam" d="M${x - 2 * s} ${y - 10 * s} q${2.4 * s} ${-4 * s} 0 ${-8 * s}" stroke="#d8d2c4" stroke-width="${1.8 * s}" fill="none"/>
-    <path class="steam" style="animation-delay:.7s" d="M${x + 3 * s} ${y - 10 * s} q${-2.4 * s} ${-4 * s} 0 ${-8 * s}" stroke="#d8d2c4" stroke-width="${1.6 * s}" fill="none"/>
-    ${R(x - 6 * s, y - 8 * s, 12 * s, 10 * s, color, `stroke="${OUT}" stroke-width="${1.8 * s}"`)}
-    ${R(x - 6 * s, y - 8 * s, 12 * s, 2.6 * s, "#4a3220")}
-    <path d="M${x + 6 * s} ${y - 5 * s} h${4.4 * s} v${5 * s} h${-4.4 * s}" fill="none" stroke="${OUT}" stroke-width="${1.9 * s}"/></g>`;
-}
-function plant(a, b, s = 1) {
-  const p = iso(a, b);
-  const leaf = (dx, dy, w, h, fill, flip = 1) =>
-    `<polygon points="${p.x + dx * s},${p.y + dy * s} ${p.x + (dx + flip * w) * s},${p.y + (dy - h * 0.55) * s} ${p.x + (dx + flip * w * 0.35) * s},${p.y + (dy - h) * s} ${p.x + (dx - flip * 3) * s},${p.y + (dy - h * 0.4) * s}" fill="${fill}" stroke="${OUT}" stroke-width="1.8"/>`;
-  return `${shadowAt(a, b, 17 * s)}
-    ${leaf(0, -10, 10, 40, "#4e7a52")}${leaf(-3, -9, 18, 31, "#63915f", -1)}
-    ${leaf(4, -9, 18, 34, "#42684a")}${leaf(-1, -12, 12, 45, "#557f57", -1)}
-    ${leaf(2, -11, 11, 48, "#4e7a52")}
-    <polygon points="${p.x - 11 * s},${p.y - 10 * s} ${p.x + 11 * s},${p.y - 10 * s} ${p.x + 8 * s},${p.y + 11 * s} ${p.x - 8 * s},${p.y + 11 * s}" fill="#8a5a44" stroke="${OUT}" stroke-width="2"/>
-    ${R(p.x - 12.5 * s, p.y - 14 * s, 25 * s, 6 * s, "#744a36", `stroke="${OUT}" stroke-width="1.8"`)}`;
-}
-/* arquivo/gaveteiro cinza-azulado */
-function cabinet(a, b, w = 0.85, d = 0.7, h = 52) {
-  let drawers = "";
-  const rows = Math.max(2, Math.round(h / 17));
-  for (let i = 0; i < rows; i++) {
-    const z = 6 + i * ((h - 10) / rows);
-    const p1 = iso(a + w, b + 0.09), p2 = iso(a + w, b + d - 0.09);
-    drawers += `<line x1="${p1.x}" y1="${p1.y - z}" x2="${p2.x}" y2="${p2.y - z}" stroke="#5d6a76" stroke-width="1.8"/>`;
-    const m = iso(a + w, b + d / 2);
-    drawers += R(m.x - 6, m.y - z - 9, 12, 2.6, "#4a5560");
+function normalizeAtlas(data, img) {
+  const raw = data.sprites || data.frames || data;
+  const entries = Array.isArray(raw)
+    ? raw.map((s) => [s.name || s.key || s.id, s])
+    : Object.entries(raw || {});
+  let n = 0;
+  for (const [key, s] of entries) {
+    if (!key || !s || typeof s !== "object") continue;
+    const f = s.frame || s;
+    const w = f.w ?? f.width, h = f.h ?? f.height;
+    if (![f.x, f.y, w, h].every((v) => Number.isFinite(v))) continue;
+    let ax = 0, ay = 0;
+    if (Array.isArray(s.anchor)) [ax, ay] = s.anchor;
+    else if (s.anchor && typeof s.anchor === "object") { ax = s.anchor.x || 0; ay = s.anchor.y || 0; }
+    else if (Number.isFinite(s.anchorX) || Number.isFinite(s.anchorY)) { ax = s.anchorX || 0; ay = s.anchorY || 0; }
+    SPRITES.set(key, { img, x: f.x, y: f.y, w, h, ax, ay,
+                       baiaOffset: Array.isArray(s.baiaOffset) ? s.baiaOffset : null });
+    n++;
   }
-  return shadowAt(a + w / 2, b + d / 2, 30) +
-    isoBox(a, b, w, d, h, "#9fabb7", "#8b98a5", "#788695") + drawers;
+  return n;
 }
-/* torre de PC com LED */
-function cpuTower(a, b, seed = 0) {
-  const p = iso(a + 0.34, b + 0.2);
-  return isoBox(a, b, 0.34, 0.62, 34, "#9fabb7", "#8b98a5", "#6d7a87") +
-    `<rect class="led-blink" style="animation-delay:${(seed % 5) * 0.37}s" x="${p.x - 2}" y="${p.y - 28}" width="4" height="4" fill="#57c46a"/>` +
-    R(p.x - 2, p.y - 20, 4, 3, "#39424f") + R(p.x - 2, p.y - 14, 4, 3, "#39424f");
-}
-
-/* ================= postos e zonas =================
-   Cada agente tem a própria mesa (14 postos). O status define onde ele
-   fica: trabalhando na mesa, aguardando no whiteboard, bloqueado perto
-   da coordenação/reunião, concluído/livre no canto café. */
-const Facing = { NO: { da: -1, db: 0 }, SE: { da: 1, db: 0 }, SO: { da: 0, db: 1 }, NE: { da: 0, db: -1 } };
-const POSTS = {
-  "orquestrador":      { a: 2.5,  b: 12.5, facing: "SE", monitors: 1, director: true },
-  "requisitos":        { a: 3,    b: 1.5,  facing: "NO", monitors: 1 },
-  "arquiteto":         { a: 5.5,  b: 1.5,  facing: "NO", monitors: 2 },
-  "design-ux":         { a: 5,    b: 4.5,  facing: "NO", monitors: 2, light: true },
-  "back-end":          { a: 7,    b: 4.5,  facing: "NO", monitors: 3 },
-  "front-end":         { a: 19,   b: 1.5,  facing: "NO", monitors: 2 },
-  "tempo-real":        { a: 21.5, b: 3.5,  facing: "NO", monitors: 2 },
-  "qa":                { a: 19,   b: 5,    facing: "SO", monitors: 2 },
-  "banco-dados":       { a: 11.5, b: 9,    facing: "SE", monitors: 2 },
-  "seguranca":         { a: 14,   b: 9,    facing: "SE", monitors: 2 },
-  "revisor":           { a: 12,   b: 12.5, facing: "SE", monitors: 1 },
-  "devops":            { a: 16.5, b: 10.5, facing: "SE", monitors: 2 },
-  "documentacao":      { a: 17,   b: 13,   facing: "SE", monitors: 1, light: true },
-  "verificar-entrega": { a: 14.5, b: 13,   facing: "SE", monitors: 1 },
+/* arquivos individuais do fallback, por chave lógica */
+const INDIVIDUAL_FILES = {
+  "piso": "piso.png", "divisoria-esq": "divisoria-esq.png",
+  "divisoria-dir": "divisoria-dir.png", "mesa": "mesa.png",
+  "monitores": "monitores.png", "teclado": "teclado.png",
+  "planta": "planta.png", "cadeira-costas": "cadeira-costas.png",
+  "cadeira-frente": "cadeira-frente.png",
+  "personagem/sentado": "personagem/sentado.png",
 };
-function chairSpot(post) {
-  const f = Facing[post.facing];
-  const back = post.director ? 1.25 : 0.95;
-  return { a: post.a - f.da * back, b: post.b - f.db * back };
+for (const d of ["NE", "SE", "SO", "NO"]) {
+  INDIVIDUAL_FILES[`personagem/pe-${d}`] = `personagem/pe-${d}.png`;
+  for (let i = 1; i <= 4; i++)
+    INDIVIDUAL_FILES[`personagem/anda-${d}-${i}`] = `personagem/anda-${d}-${i}.png`;
 }
-/* retângulo da mesa na grade */
-function deskRect(post) {
-  if (post.director) return { a: post.a - 0.65, b: post.b - 1.35, w: 1.3, d: 2.7 };
-  const f = Facing[post.facing];
-  if (f.da !== 0) return { a: post.a - 0.55, b: post.b - 1.05, w: 1.1, d: 2.1 };
-  return { a: post.a - 1.05, b: post.b - 0.55, w: 2.1, d: 1.1 };
+const isLocalDev = () =>
+  location.protocol === "file:" || ["localhost", "127.0.0.1", ""].includes(location.hostname);
+async function loadIndividual(keys) {
+  const bases = ["assets/sprites/"];
+  if (isLocalDev()) bases.push("../tohub-escritorio-agentes-prints/baia-v5/sprites/");
+  let loaded = 0;
+  await Promise.all(keys.map(async (key) => {
+    if (SPRITES.has(key)) return;
+    const file = INDIVIDUAL_FILES[key];
+    if (!file) return;
+    for (const base of bases) {
+      const img = await loadImage(base + file);
+      if (!img) continue;
+      const seated = key.endsWith("/sentado");
+      const feet = key.includes("/pe-") || key.includes("/anda-");
+      SPRITES.set(key, { img, x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight,
+                         ax: feet ? 46 : 0, ay: feet ? 110 : 0,
+                         baiaOffset: seated ? [98, 84] : null });
+      loaded++;
+      return;
+    }
+  }));
+  return loaded;
 }
-const DESK_H = 34, PART_H = 52, WALL_H = 62;
+async function loadAssets() {
+  let fromAtlas = 0;
+  try {
+    const res = await fetch("assets/atlas.json?v=9");
+    if (res.ok) {
+      const data = await res.json();
+      const imageName = (data.meta && data.meta.image) || "atlas.png";
+      let img = window.ATLAS_DATA_URL ? await loadImage(window.ATLAS_DATA_URL) : null;
+      if (!img) img = await loadImage("assets/" + imageName);
+      if (!img && imageName !== "atlas.png") img = await loadImage("assets/atlas.png");
+      if (!img) img = await loadImage("assets/atlas.webp");
+      if (img) fromAtlas = normalizeAtlas(data, img);
+    }
+  } catch (e) { /* sem atlas: fallback individual abaixo */ }
+  const coreKeys = Object.keys(INDIVIDUAL_FILES);
+  const missingCore = coreKeys.filter((k) => !SPRITES.has(k));
+  let fromFiles = 0;
+  if (missingCore.length) fromFiles = await loadIndividual(missingCore);
+  atlasMode = fromAtlas && fromFiles ? "hibrido"
+    : fromAtlas ? "atlas" : fromFiles ? "individual" : "nenhum";
+  if (atlasMode === "nenhum")
+    console.warn("Escritório: nenhum sprite carregado (atlas e fallback ausentes).");
+  else if (atlasMode !== "atlas")
+    console.info(`Escritório: sprites via ${atlasMode} (${SPRITES.size} chaves).`);
+}
 
-/* monitor em plano vertical; tela visível quando o normal aponta p/ o sul */
-function monitorAt(a, b, facing, seed = 0, light = false, z = DESK_H) {
-  const f = Facing[facing];
-  // largura do monitor corre no eixo perpendicular ao olhar
-  const axis = f.da !== 0 ? "b" : "a";
-  const screenVisible = facing === "NO" || facing === "NE";
-  const w = 42, h = 29;
-  let inner = "";
-  if (screenVisible) {
-    if (light) {
-      inner = R(-w / 2, 4, w, h, "#d8d5c8", `stroke="${OUT}" stroke-width="2.4"`) +
-        R(-w / 2 + 5, 9, 16, 12, "#8fa3b0") + R(-w / 2 + 25, 9, 15, 5, "#b08968") +
-        R(-w / 2 + 25, 17, 12, 4, "#9aa3ad") + R(-w / 2 + 5, 25, 34, 4, "#b9b2a2") +
-        R(-w / 2 + 5, 31, 24, 3.4, "#c4bda9");
-    } else {
-      let lines = "";
-      const cols = ["#7fb069", "#c9d1a3", "#6fa8a0", "#7fb069"];
-      for (let i = 0; i < 5; i++) {
-        const indent = ((i + seed) % 3) * 6;
-        const lw = 16 + ((i * 13 + seed * 7) % 18);
-        lines += `<g class="code-line" style="animation-delay:${((i + seed) % 5) * 0.9}s">` +
-          R(-w / 2 + 5 + indent, 9 + i * 5.2, lw, 2.6, cols[(i + seed) % cols.length]) + `</g>`;
+/* resolução de chave lógica -> sprite, com aliases */
+function spriteOf(candidates) {
+  for (const k of candidates) {
+    const s = SPRITES.get(k);
+    if (s) return s;
+  }
+  return null;
+}
+const FURNITURE_ALIASES = {
+  "extras/whiteboard": ["extras/whiteboard", "whiteboard", "quadro-branco", "extras/quadro-branco"],
+  "extras/mesa-reuniao": ["extras/mesa-reuniao", "mesa-reuniao", "extras/mesa-de-reuniao"],
+  "extras/cadeira-reuniao-costas": ["extras/cadeira-reuniao-costas", "cadeira-reuniao-costas"],
+  "extras/cadeira-reuniao-frente": ["extras/cadeira-reuniao-frente", "cadeira-reuniao-frente"],
+  "extras/bancada-cafe": ["extras/bancada-cafe", "bancada-cafe", "balcao-cafe", "extras/balcao-cafe"],
+  "extras/cafeteira": ["extras/cafeteira", "cafeteira", "maquina-cafe", "extras/maquina-cafe"],
+  "extras/sofa": ["extras/sofa", "sofa"],
+  "extras/poltrona": ["extras/poltrona", "poltrona"],
+  "extras/mesa-cafe": ["extras/mesa-cafe", "mesa-cafe", "mesinha-cafe", "extras/mesinha-cafe"],
+  "extras/estante": ["extras/estante", "estante", "arquivo", "extras/arquivo"],
+  "extras/planta-chao": ["extras/planta-chao", "planta-chao", "planta-grande", "extras/planta-grande"],
+  "extras/alerta-bloqueado": ["extras/alerta-bloqueado", "alerta-bloqueado", "alerta"],
+  "extras/piso-claro": ["extras/piso-claro", "piso-claro", "piso-tile-claro"],
+  "extras/piso-escuro": ["extras/piso-escuro", "piso-escuro", "piso-tile-escuro"],
+  "extras/piso-corredor": ["extras/piso-corredor", "piso-corredor", "piso-tile-corredor"],
+};
+function furnitureSprite(key) {
+  return spriteOf(FURNITURE_ALIASES[key] || [key]);
+}
+function agentSprite(id, kind) {
+  // kind: sentado | pe-NE | anda-SE-2 | cadeira-costas | cadeira-frente
+  const generic = kind.startsWith("cadeira") ? kind : `personagem/${kind}`;
+  return spriteOf([
+    `agentes/${id}/${kind}`, `agente/${id}/${kind}`,
+    `agentes-${id}-${kind}`, `agente-${id}-${kind}`, `${id}/${kind}`,
+    generic, `personagem-${kind}`, kind,
+  ]);
+}
+function drawSprite(ctx, s, px, py, scale = 1, flip = false) {
+  if (!s) return false;
+  const dw = s.w * scale, dh = s.h * scale;
+  if (flip) {
+    ctx.save();
+    ctx.translate(px, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(s.img, s.x, s.y, s.w, s.h, -dw + s.ax * scale, py - s.ay * scale, dw, dh);
+    ctx.restore();
+  } else {
+    ctx.drawImage(s.img, s.x, s.y, s.w, s.h, px - s.ax * scale, py - s.ay * scale, dw, dh);
+  }
+  drawnSprites++;
+  return true;
+}
+
+/* ================= piso (camada estática pré-renderizada) =================
+   Tiles sprite 116x52 (claro/escuro em xadrez, corredor azul-acinzentado,
+   tapete da coordenação em piso-corredor, reunião/café em tom único).
+   Sem tiles no atlas: blocos piso.png 3x3 da baia (corredor espelhado). */
+let floorLayer = null;
+function tileKind(a, b) {
+  const ca = a + 0.5, cb = b + 0.5;
+  if (cb >= CORRIDOR.b1 && cb < CORRIDOR.b2) return "extras/piso-corredor";
+  if (ca < 4.5 && cb >= CORRIDOR.b2 && cb < 13.6) return "extras/piso-corredor";        // tapete coordenação
+  if (ca >= 11.2 && cb >= 3.75 && cb < CORRIDOR.b1) return "extras/piso-corredor";      // reunião (tom próprio)
+  if (ca >= 15.9 && cb >= CORRIDOR.b2) return "extras/piso-claro";                      // café
+  if (ca >= 12.2 && cb >= 12.85) return "extras/piso-claro";                            // descanso
+  return (a + b) % 2 ? "extras/piso-escuro" : "extras/piso-claro";
+}
+function buildFloorLayer() {
+  floorLayer = document.createElement("canvas");
+  floorLayer.width = VW;
+  floorLayer.height = VH;
+  const ctx = floorLayer.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const claro = furnitureSprite("extras/piso-claro");
+  if (claro) {
+    for (let b = 0; b < GB; b++)
+      for (let a = 0; a < GA; a++) {
+        const s = furnitureSprite(tileKind(a, b)) || claro;
+        const c = iso(a + 0.5, b + 0.5);
+        drawSprite(ctx, s, c.x, c.y, 1);
       }
-      inner = R(-w / 2, 4, w, h, "#1c232f", `stroke="${OUT}" stroke-width="2.4"`) +
-        R(-w / 2 + 3, 7, w - 6, h - 6, "#1e332b") + lines +
-        R(-w / 2 + 5, 9 + 5 * 5.2, 5, 4, "#7fb069", 'class="cursor-blink"');
-    }
   } else {
-    inner = R(-w / 2, 4, w, h, "#232b36", `stroke="${OUT}" stroke-width="2.4"`) +
-      R(-w / 2 + 4, 8, w - 8, h - 8, "#2c3644") +
-      [0, 1, 2].map((i) => R(-13, 13 + i * 6, 26, 2.4, "#1c232f")).join("") +
-      `<rect class="led-blink" style="animation-delay:${(seed % 4) * 0.5}s" x="${w / 2 - 9}" y="8" width="3.6" height="3.6" fill="#57c46a"/>`;
+    const piso = spriteOf(["piso"]);
+    if (!piso) return;
+    for (let b0 = 0; b0 < GB; b0 += 3)
+      for (let a0 = 0; a0 < GA; a0 += 3) {
+        const tl = { x: iso(a0, b0).x - 180, y: iso(a0, b0).y - 130 };
+        const corridorBlock = b0 + 1.5 >= CORRIDOR.b1 && b0 + 1.5 < CORRIDOR.b2;
+        drawSprite(ctx, piso, tl.x, tl.y, 1, corridorBlock);
+      }
   }
-  inner += R(-3, 0, 6, 5, "#2c3644") + R(-13, -2.4, 26, 2.6, "#1c232f");
-  // origem no centro da base; desloca p/ a borda da mesa do lado do olhar
-  const oa = a + f.da * 0.28, ob = b + f.db * 0.28;
-  return `<g transform="${planeMatrix(oa, ob, axis, z)}">${inner}</g>`;
-}
-function keyboardAt(post) {
-  const f = Facing[post.facing];
-  const a = post.a - f.da * 0.18, b = post.b - f.db * 0.18;
-  if (f.da !== 0) return isoBox(a - 0.16, b - 0.42, 0.32, 0.84, 3, "#39424f", "#2c3644", "#232b36", DESK_H);
-  return isoBox(a - 0.42, b - 0.16, 0.84, 0.32, 3, "#39424f", "#2c3644", "#232b36", DESK_H);
-}
-function paperAt(a, b, z = DESK_H) {
-  const p = iso(a, b);
-  return `<g transform="translate(${p.x} ${p.y - z})"><polygon points="-13,2 0,-4 15,3 2,9" fill="#e8e2d4" stroke="${OUT}" stroke-width="1.8"/>
-    <line x1="-6" y1="1" x2="7" y2="4.4" stroke="#9aa3ad" stroke-width="1.8"/>
-    <line x1="-3" y1="4" x2="8" y2="6.6" stroke="#9aa3ad" stroke-width="1.8"/></g>`;
-}
-/* cadeira giratória; encosto no lado oposto ao olhar */
-function officeChair(a, b, facing, executive = false) {
-  const p = iso(a, b);
-  const f = Facing[facing];
-  const bx = -f.da * 13 + f.db * 13, by = -f.da * 6.5 - f.db * 6.5; // deslocamento do encosto
-  const backH = executive ? 52 : 42, seatH = 21;
-  const col = executive ? "#2e3542" : "#333c49";
-  return `${shadowAt(a, b, 24)}
-    <path d="M${p.x - 16} ${p.y + 2} L${p.x} ${p.y - 6} L${p.x + 16} ${p.y + 2} M${p.x} ${p.y - 6} L${p.x} ${p.y + 7}" stroke="#222833" stroke-width="3.4" fill="none"/>
-    ${R(p.x - 19, p.y + 1, 6, 4.4, "#171d26")}${R(p.x + 13, p.y + 1, 6, 4.4, "#171d26")}${R(p.x - 3, p.y + 6, 6, 4.4, "#171d26")}
-    <line x1="${p.x}" y1="${p.y - 4}" x2="${p.x}" y2="${p.y - seatH + 4}" stroke="#222833" stroke-width="4.6"/>
-    <polygon points="${p.x - 19},${p.y - seatH + 6} ${p.x},${p.y - seatH - 4} ${p.x + 19},${p.y - seatH + 6} ${p.x},${p.y - seatH + 13}" fill="#3a4354" stroke="${OUT}" stroke-width="2"/>
-    <polygon points="${p.x - 19},${p.y - seatH + 6} ${p.x + 19},${p.y - seatH + 6} ${p.x + 19},${p.y - seatH + 12} ${p.x - 19},${p.y - seatH + 12}" fill="${col}" stroke="${OUT}" stroke-width="2"/>
-    <g transform="translate(${bx} ${by})">
-      <polygon points="${p.x - 16},${p.y - seatH + 8} ${p.x - 14},${p.y - backH} ${p.x + 14},${p.y - backH} ${p.x + 16},${p.y - seatH + 8}" fill="${col}" stroke="${OUT}" stroke-width="2.2"/>
-      <polygon points="${p.x - 11},${p.y - seatH + 4} ${p.x - 9.6},${p.y - backH + 5} ${p.x + 9.6},${p.y - backH + 5} ${p.x + 11},${p.y - seatH + 4}" fill="${shade(col, 1.22)}"/>
-      ${[0, 1, 2].map((i) => `<line x1="${p.x - 10}" y1="${p.y - backH + 13 + i * 9}" x2="${p.x + 10}" y2="${p.y - backH + 13 + i * 9}" stroke="${shade(col, 0.7)}" stroke-width="2"/>`).join("")}
-    </g>`;
-}
-function visitorChair(a, b, facing) {
-  const p = iso(a, b);
-  const f = Facing[facing];
-  const bx = -f.da * 11 + f.db * 11, by = -f.da * 5.5 - f.db * 5.5;
-  return `${shadowAt(a, b, 20)}
-    <line x1="${p.x - 13}" y1="${p.y - 14}" x2="${p.x - 15}" y2="${p.y + 4}" stroke="#5d4630" stroke-width="3.6"/>
-    <line x1="${p.x + 13}" y1="${p.y - 14}" x2="${p.x + 15}" y2="${p.y + 4}" stroke="#5d4630" stroke-width="3.6"/>
-    <polygon points="${p.x - 17},${p.y - 15} ${p.x},${p.y - 23} ${p.x + 17},${p.y - 15} ${p.x},${p.y - 8}" fill="#b57e52" stroke="${OUT}" stroke-width="2"/>
-    <g transform="translate(${bx} ${by})">
-      <polygon points="${p.x - 14},${p.y - 14} ${p.x - 12},${p.y - 40} ${p.x + 12},${p.y - 40} ${p.x + 14},${p.y - 14}" fill="#a9703f" stroke="${OUT}" stroke-width="2.2"/>
-      <polygon points="${p.x - 9},${p.y - 18} ${p.x - 7.6},${p.y - 36} ${p.x + 7.6},${p.y - 36} ${p.x + 9},${p.y - 18}" fill="#bf8757"/>
-    </g>`;
-}
-/* mesa + monitores + gaveteiro + CPU de um posto */
-function deskEntity(id, post) {
-  const r = deskRect(post);
-  const f = Facing[post.facing];
-  const seed = [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
-  let svg = shadowAt(post.a, post.b, post.director ? 78 : 56, 0.3);
-  // gaveteiro sob um lado da mesa / CPU no outro
-  if (!post.director) {
-    if (f.da !== 0) {
-      svg += isoBox(r.a + 0.08, r.b + 1.32, 0.94, 0.7, DESK_H - 5, "#9fabb7", "#8b98a5", "#788695");
-      svg += cpuTower(r.a + 0.3, r.b + 0.12, seed);
-    } else {
-      svg += isoBox(r.a + 1.32, r.b + 0.08, 0.7, 0.94, DESK_H - 5, "#9fabb7", "#8b98a5", "#788695");
-      svg += cpuTower(r.a + 0.12, r.b + 0.3, seed);
-    }
-  }
-  svg += isoBox(r.a, r.b, r.w, r.d, DESK_H,
-    post.director ? "#b57e52" : "#c08a5c", "#9c6c44", "#7d5636");
-  // filete do tampo + painel frontal da mesa do diretor
-  svg += isoBox(r.a, r.b, r.w, r.d, 4, post.director ? "#c08a5c" : "#c99768",
-    "#a97a4e", "#8a623e", DESK_H);
-  if (post.director) {
-    const p1 = iso(r.a + r.w, r.b + 0.35), p2 = iso(r.a + r.w, r.b + r.d - 0.35);
-    svg += `<polygon points="${p1.x},${p1.y - 8} ${p2.x},${p2.y - 8} ${p2.x},${p2.y - DESK_H + 7} ${p1.x},${p1.y - DESK_H + 7}" fill="#8a623e" stroke="${OUT}" stroke-width="1.8"/>`;
-  }
-  // monitores ao longo da largura
-  const n = post.monitors || 1;
-  for (let i = 0; i < n; i++) {
-    const off = (i - (n - 1) / 2) * 0.78;
-    const ma = f.da !== 0 ? post.a : post.a + off;
-    const mb = f.da !== 0 ? post.b + off : post.b;
-    svg += monitorAt(ma, mb, post.facing, seed + i * 3, post.light && i === 0);
-  }
-  svg += keyboardAt(post);
-  const mp = iso(post.a - f.da * 0.32 + (f.da !== 0 ? 0 : 0.72),
-                 post.b - f.db * 0.32 + (f.da !== 0 ? 0.72 : 0));
-  svg += mug(mp.x, mp.y - DESK_H, "#e8e2d4", 0.92);
-  svg += paperAt(post.a + (f.da !== 0 ? 0 : -0.72), post.b + (f.da !== 0 ? -0.72 : 0));
-  return svg;
 }
 
-/* ================= personagens adultos pequenos =================
-   Altura em pé 66 un.; cabeça 14 un. (21%); pernas 30 un. (45%);
-   ombros 22 un. Vistas frente/costas em 3/4 (espelhadas p/ esquerda/
-   direita) — as 4 direções isométricas, sem frontal chapado nem chibi. */
-const OUTFITS = {
-  "orquestrador":     { main: "#33415c", second: "#d9d4c7", pants: "#2c313a", beard: true, tie: true },
-  "requisitos":       { main: "#8a7f6a", second: "#d9d4c7", pants: "#3a3f4a", glasses: true },
-  "arquiteto":        { main: "#33415c", second: "#2a3648", pants: "#3a3f4a", beard: true, glasses: true },
-  "design-ux":        { main: "#5d6d5a", second: "#d9d4c7", pants: "#7a6a53" },
-  "banco-dados":      { main: "#6e4a4a", second: "#5c3d3d", pants: "#2c313a" },
-  "back-end":         { main: "#46606e", second: "#3a505c", pants: "#2c313a", beard: true, hood: true },
-  "front-end":        { main: "#7a6a53", second: "#d9d4c7", pants: "#33415c", badge: true },
-  "tempo-real":       { main: "#46606e", second: "#d9d4c7", pants: "#2c313a", phones: true },
-  "qa":               { main: "#5d6d5a", second: "#4c5a4a", pants: "#7a6a53", badge: true },
-  "seguranca":        { main: "#3a3f4a", second: "#2c313a", pants: "#23262b", beard: true, glasses: true, badge: true, hair: "bald" },
-  "revisor":          { main: "#4a5568", second: "#d9d4c7", pants: "#3a3f4a", glasses: true },
-  "devops":           { main: "#5d6d5a", second: "#3a3f4a", pants: "#2c313a", beard: true, hair: "beanie" },
-  "documentacao":     { main: "#6e4a4a", second: "#5d6d5a", pants: "#4a3f30" },
-  "verificar-entrega":{ main: "#7a6a53", second: "#d9d4c7", pants: "#3a3f4a", badge: true },
+/* ================= entidades da cena =================
+   Lista depth-sortada a cada desenho: divisórias/mesa/monitores/teclado/
+   planta de cada baia, cadeira (na cor do agente; costas com ele sentado,
+   frente quando vazia), móveis das zonas e personagens. */
+const ZONE_ENTITIES = [
+  // reunião / whiteboard (nordeste, a 11.3..18.8, b 3.75..7.35)
+  { key: "extras/whiteboard", a: 17.35, b: 4.65, scale: 1.22, depth: 22.0,
+    fallback: { key: "divisoria-dir", mode: "baia", a: 15.1, b: 3.75 } },
+  { key: "extras/mesa-reuniao", a: 14.6, b: 5.45, scale: 1.22, depth: 20.05,
+    fallback: { key: "mesa", mode: "baia", a: 12.9, b: 4.3, scale: 1.35 } },
+  { key: "extras/cadeira-reuniao-frente", a: 13.5, b: 4.65, scale: 1.25, depth: 18.15,
+    fallback: { key: "cadeira-frente", mode: "baiaAt", a: 13.5, b: 4.65 } },
+  { key: "extras/cadeira-reuniao-frente", a: 15.6, b: 4.75, scale: 1.25, depth: 20.35,
+    fallback: { key: "cadeira-frente", mode: "baiaAt", a: 15.6, b: 4.75 } },
+  { key: "extras/cadeira-reuniao-costas", a: 13.6, b: 6.3, scale: 1.25, depth: 19.9,
+    fallback: { key: "cadeira-costas", mode: "baiaAt", a: 13.6, b: 6.3 } },
+  { key: "extras/cadeira-reuniao-costas", a: 15.7, b: 6.4, scale: 1.25, depth: 22.1,
+    fallback: { key: "cadeira-costas", mode: "baiaAt", a: 15.7, b: 6.4 } },
+  { key: "extras/planta-chao", a: 11.55, b: 4.15, scale: 1.22, depth: 15.7,
+    fallback: { key: "planta", mode: "baiaAt", a: 11.55, b: 4.15, scale: 2.0 } },
+  // café (leste) + descanso (sudeste)
+  { key: "extras/bancada-cafe", a: 17.05, b: 10.65, scale: 1.22, depth: 27.7,
+    fallback: { key: "mesa", mode: "baia", a: 15.6, b: 9.5, scale: 1.3 } },
+  { key: "extras/cafeteira", a: 17.65, b: 10.3, dy: -72, scale: 1.25, depth: 27.95,
+    fallback: { key: "monitores", mode: "baia", a: 16.7, b: 9.5, scale: 1.05 } },
+  { key: "extras/sofa", a: 14.55, b: 15.05, scale: 1.22, depth: 29.6,
+    fallback: { key: "cadeira-frente", mode: "baiaAt", a: 14.55, b: 15.05, scale: 1.4 } },
+  { key: "extras/poltrona", a: 16.95, b: 13.95, scale: 1.22, depth: 30.9,
+    fallback: { key: "cadeira-frente", mode: "baiaAt", a: 16.95, b: 13.95 } },
+  { key: "extras/mesa-cafe", a: 15.25, b: 14.05, scale: 1.2, depth: 29.3,
+    fallback: { key: "mesa", mode: "baia", a: 14.3, b: 13.3, scale: 0.7 } },
+  { key: "extras/planta-chao", a: 18.3, b: 16.25, scale: 1.22, depth: 34.55,
+    fallback: { key: "planta", mode: "baiaAt", a: 18.3, b: 16.25, scale: 2.0 } },
+  { key: "extras/planta-chao", a: 12.85, b: 16.35, scale: 1.22, depth: 29.2,
+    fallback: { key: "planta", mode: "baiaAt", a: 12.85, b: 16.35, scale: 2.0 } },
+  // coordenação (oeste): poltrona de visitante e planta ao sul da baia
+  // maior (sem estante cobrindo o Orquestrador; a sala se distingue pela
+  // baia 1,40, tapete, poltrona e rótulo)
+  { key: "extras/poltrona", a: 2.55, b: 15.25, scale: 1.22, depth: 17.8,
+    fallback: { key: "cadeira-frente", mode: "baiaAt", a: 2.55, b: 15.25 } },
+  { key: "extras/planta-chao", a: 0.6, b: 16.2, scale: 1.22, depth: 16.8,
+    fallback: { key: "planta", mode: "baiaAt", a: 0.6, b: 16.2, scale: 2.0 } },
+  // pontas do corredor: plantas (estante ali cobria o café na v6)
+  { key: "extras/planta-chao", a: 0.55, b: 8.3, scale: 1.22, depth: 8.85,
+    fallback: { key: "planta", mode: "baiaAt", a: 0.55, b: 8.3, scale: 2.0 } },
+  { key: "extras/planta-chao", a: 18.45, b: 8.25, scale: 1.1, depth: 26.7,
+    fallback: { key: "planta", mode: "baiaAt", a: 18.45, b: 8.25, scale: 1.8 } },
+];
+/* base (centro do pé) de sprites do canvas 360x300, p/ reuso fora da baia */
+const BAIA_BASE = {
+  "planta": [250, 182], "cadeira-frente": [147, 227], "cadeira-costas": [151, 227],
+  "mesa": [222, 232], "monitores": [237, 168],
+  "divisoria-dir": [246, 210], "divisoria-esq": [115, 210],
 };
-function outfitOf(a) {
-  return OUTFITS[a.id] || { main: mix(a.color, "#3a3f4a", 0.55), second: "#d9d4c7", pants: "#2c313a" };
-}
-function hairColorOf(a) {
-  if (a.id === "revisor" || a.id === "arquiteto") return mix(a.hair, "#9aa0a3", 0.4);
-  return mix(a.hair, "#241c16", 0.45);
-}
-function hairStyleOf(a) { return outfitOf(a).hair || a.hairStyle; }
-function limb(x1, y1, x2, y2, w, fill) {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${OUT}" stroke-width="${w + 3.4}" stroke-linecap="square"/>
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${fill}" stroke-width="${w}" stroke-linecap="square"/>`;
-}
-const handAt = (x, y, skin) => R(x - 3.2, y - 3.6, 6.4, 7.6, skin, `stroke="${OUT}" stroke-width="1.7"`);
-function hairShape(a, view) {
-  const h = hairColorOf(a), hd = shade(h, 0.7), hl = shade(h, 1.3);
-  const style = hairStyleOf(a);
-  if (style === "long") {
-    if (view === "back")
-      return `<polygon points="-8,-64 8,-64 9,-34 4,-30 -5,-30 -9,-36" fill="${hd}" stroke="${OUT}" stroke-width="1.9"/>
-              ${R(-6, -60, 2.6, 26, h)}${R(3.4, -60, 2.6, 24, shade(h, 0.85))}`;
-    return `<polygon points="-8,-58 -7,-65 0,-67 7,-65 8,-58 5,-62 -4,-62" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
-      <polygon points="-8.4,-60 -5.6,-61 -5.6,-36 -8.4,-33" fill="${h}" stroke="${OUT}" stroke-width="1.7"/>
-      <polygon points="8.4,-60 5.6,-61 5.6,-36 8.4,-33" fill="${hd}" stroke="${OUT}" stroke-width="1.7"/>
-      ${R(-6, -65.4, 6, 2.2, hl)}`;
+function drawZoneEntity(ctx, e) {
+  const s = furnitureSprite(e.key);
+  if (s) {
+    const p = iso(e.a, e.b);
+    drawSprite(ctx, s, p.x, p.y + (e.dy || 0), e.scale || 1);
+    return;
   }
-  if (view === "back") {
-    if (style === "bald") return `${R(-8, -58, 2.8, 8, h)}${R(5.2, -58, 2.8, 8, h)}`;
-    if (style === "beanie")
-      return `<polygon points="-8.4,-57 -7,-65 0,-67 7,-65 8.4,-57" fill="#4a4f57" stroke="${OUT}" stroke-width="1.9"/>${R(-8.4, -58.6, 16.8, 4.4, "#3a3f4a", `stroke="${OUT}" stroke-width="1.7"`)}`;
-    return `<polygon points="-8,-63 -4,-66.4 5,-66.4 8,-63 8,-52 4,-50 -4,-50 -8,-52" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
-            ${R(-6, -63, 2.6, 9, hl)}${R(3.6, -62, 2.2, 8, hd)}`;
-  }
-  switch (style) {
-    case "curly":
-      return [[-7,-62],[-2.4,-65.4],[3,-65.8],[7,-62],[-8.6,-57],[8.4,-57.4],[0,-67]].map(([x, y]) =>
-        `<rect x="${x - 3.6}" y="${y - 3}" width="7.2" height="6.6" fill="${h}" stroke="${OUT}" stroke-width="1.7"/>`).join("") +
-        R(-5.4, -66.4, 3.4, 2.2, hl);
-    case "spiky":
-      return `<polygon points="-8,-57 -7.4,-64 -3.8,-60.4 -1.8,-67 1,-61 4,-66.4 6,-60.6 8.4,-63.6 8,-56.6 4,-59.6 -3,-59.6" fill="${h}" stroke="${OUT}" stroke-width="1.9" stroke-linejoin="miter"/>${R(-5, -63, 4.4, 2.2, hl)}`;
-    case "bun":
-      return `<rect x="5" y="-63" width="7" height="6.6" fill="${hd}" stroke="${OUT}" stroke-width="1.7"/>
-        <polygon points="-8,-56.6 -7.4,-64 -2.4,-66.8 4.6,-66.4 8,-62.6 8,-56.6 4,-59.6 -3.6,-59.6" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>${R(-5.4, -65.4, 6, 2.2, hl)}`;
-    case "beanie":
-      return `<polygon points="-8.4,-57 -7,-65 0,-67 7,-65 8.4,-57" fill="#4a4f57" stroke="${OUT}" stroke-width="1.9"/>
-        ${R(-8.4, -58.6, 16.8, 4.4, "#3a3f4a", `stroke="${OUT}" stroke-width="1.7"`)}
-        ${[-6, -3, 0, 3, 6].map((x) => R(x, -58, 1.4, 3.2, "#2c313a")).join("")}`;
-    case "bald":
-      return `${R(-8, -58, 2.8, 8.4, h)}${R(5.2, -58, 2.8, 8.4, h)}${R(-3.4, -65.6, 6, 1.8, "#ffffff", 'opacity=".3"')}`;
-    case "cap":
-      return `<polygon points="-8,-58 -7,-64.4 0,-66.6 7,-64.4 8,-58" fill="#46606e" stroke="${OUT}" stroke-width="1.9"/>
-        <polygon points="2,-59.6 13,-57.6 13,-55 3,-55.6" fill="#3a505c" stroke="${OUT}" stroke-width="1.7"/>`;
-    default:
-      return `<polygon points="-8,-56.4 -7.4,-64 -3,-66.8 4,-66.8 8,-63 8,-56.4 5,-59.4 -2,-59.8 -5.6,-57.6" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
-        ${R(-8, -58.6, 2.2, 5.4, hd)}${R(5.8, -58.6, 2.2, 5.4, hd)}${R(-5.4, -65.4, 6.4, 2.2, hl)}`;
+  const f = e.fallback;
+  if (!f) return;
+  const fs = spriteOf([f.key]);
+  if (!fs) return;
+  const scale = f.scale || 1;
+  if (f.mode === "baia") {
+    const tl = { x: iso(f.a, f.b).x - 180 * scale, y: iso(f.a, f.b).y - 130 * scale };
+    drawSprite(ctx, fs, tl.x, tl.y, scale);
+  } else { // baiaAt: pé do sprite no ponto (a,b)
+    const p = iso(f.a, f.b);
+    const base = BAIA_BASE[f.key] || [180, 230];
+    const sc = f.scale || BAIA_SCALE;
+    drawSprite(ctx, fs, p.x - base[0] * sc, p.y - base[1] * sc, sc);
   }
 }
-function faceShape(a, pose) {
-  const o = outfitOf(a), skin = a.skin, sd = shade(skin, 0.8);
-  const beard = o.beard
-    ? `<polygon points="-7.4,-54.6 -6.4,-47.4 -3,-44.8 3.6,-44.8 7,-47.4 7.4,-54.6 4.4,-51.6 -4,-51.6" fill="${hairColorOf(a)}"/>` : "";
-  const glasses = o.glasses
-    ? `<g fill="rgba(220,232,240,.13)" stroke="#1d2733" stroke-width="1.5">
-         <rect x="-7" y="-58.6" width="6" height="5.6"/><rect x="1.6" y="-58.6" width="6" height="5.6"/>
-         <line x1="-1" y1="-56.4" x2="1.6" y2="-56.4"/></g>` : "";
-  const browY = pose === "bloqueado" ? -58.2 : -58.8;
-  return `${beard}
-    ${R(-6, browY, 4.2, 1.7, shade(hairColorOf(a), 0.85))}
-    ${R(2.6, browY, 4.2, 1.7, shade(hairColorOf(a), 0.85))}
-    ${R(-4.6, -56.6, 1.9, 2.9, "#26221f")}${R(3.8, -56.6, 1.9, 2.9, "#26221f")}
-    ${R(0.2, -55.4, 2, 3.4, sd)}
-    ${R(pose === "bloqueado" ? -1.6 : -2.2, -50.2, pose === "bloqueado" ? 3.8 : 4.8, 1.5, mix(skin, "#8a4a3a", 0.5))}
-    ${glasses}`;
+function agentSeatedHere(a) {
+  return a.status === "trabalhando" && !walks[a.id] &&
+    layout[a.id] && layout[a.id].pose === "sentado";
 }
-function torsoShape(a, view, seated) {
-  const o = outfitOf(a), m = o.main, md = shade(m, 0.72), ml = shade(m, 1.18);
-  const top = seated ? -46 : -52, bot = seated ? -23 : -29;
-  // tronco 3/4: ombro próximo mais largo, lado SE em sombra
-  const base = `<polygon points="-11,${top + 3} -8,${top} 7,${top} 11,${top + 4} 9,${bot + 6} 10,${bot} -10,${bot} -9,${bot + 6}" fill="${m}" stroke="${OUT}" stroke-width="2"/>
-    <polygon points="4.6,${top} 11,${top + 4} 9,${bot + 6} 10,${bot} 4,${bot}" fill="${md}" opacity=".85"/>
-    <polygon points="-10.4,${top + 4} -7.6,${top + 1} -6.4,${bot + 4} -8.6,${bot + 4}" fill="${ml}" opacity=".8"/>`;
-  if (view === "back") {
-    return base + `${R(-0.8, top + 2, 1.8, bot - top - 6, md)}${R(-8.6, top + 6, 17, 1.8, md)}
-      ${o.hood ? `<polygon points="-7,${top} 7,${top} 5.4,${top + 11} -5.4,${top + 11}" fill="${md}" stroke="${OUT}" stroke-width="1.8"/>` : ""}`;
+let staticEntities = null; // baias + zonas; refeito quando muda quem está sentado
+function rebuildStaticEntities() {
+  const entities = [];
+  const push = (depth, draw, cx, cy) => entities.push({ depth, draw, cx, cy });
+  for (const e of ZONE_ENTITIES) {
+    const p = iso(e.a, e.b);
+    push(e.depth, (ctx) => drawZoneEntity(ctx, e), p.x, p.y - 90);
   }
-  let detail = "";
-  if (o.tie) {
-    detail = `<polygon points="-4.6,${top + 1} 4.6,${top + 1} 3,${bot + 8} -3,${bot + 8}" fill="${o.second}"/>
-      <polygon points="-5.6,${top + 1} -2,${top + 1} -3.4,${top + 13} -7,${top + 7}" fill="${md}"/>
-      <polygon points="5.6,${top + 1} 2,${top + 1} 3.4,${top + 13} 7,${top + 7}" fill="${shade(m, 0.6)}"/>
-      ${R(-1.1, top + 5, 2.4, 13, mix(a.color, "#3a3f4a", 0.4))}`;
-  } else if (o.hood) {
-    detail = `<polygon points="-6.6,${top + 1} 6.6,${top + 1} 5,${top + 7} -5,${top + 7}" fill="${md}"/>
-      ${R(-3, top + 6, 1.4, 7, o.second)}${R(2.4, top + 6, 1.4, 7, o.second)}
-      <polygon points="-6.6,${bot + 7} 6.6,${bot + 7} 4.6,${bot + 1} -4.6,${bot + 1}" fill="${md}"/>`;
-  } else {
-    detail = `<polygon points="-5,${top + 1} 0,${top + 5.4} 5,${top + 1} 6.6,${top + 4.4} 0,${top + 8.4} -6.6,${top + 4.4}" fill="${md}"/>
-      ${R(-0.8, top + 8, 1.7, bot - top - 12, md)}
-      ${[0, 1, 2].map((i) => R(-0.1, top + 12 + i * 6, 1.5, 1.5, o.second)).join("")}
-      ${R(4.2, top + 11, 4.4, 4.4, md, 'opacity=".85"')}`;
-  }
-  const badge = o.badge
-    ? `${R(4.8, top + 8, 1.3, 6.4, "#1d2733")}${R(3.2, top + 14.4, 4.8, 6.4, "#e8e2d4", `stroke="${OUT}" stroke-width="1.4"`)}${R(4.2, top + 16.2, 2.8, 1.4, mix(a.color, "#3a3f4a", 0.35))}`
-    : "";
-  return base + detail + badge;
-}
-function armsShape(a, pose, view, seated) {
-  const o = outfitOf(a), sleeve = o.main, sd = shade(sleeve, 0.72), skin = a.skin;
-  const shY = seated ? -43 : -49;
-  const arm = (side, ex, ey, hx, hy, cls = "") => {
-    const sx = side * 10.4;
-    const inner = `${limb(sx, shY, ex, ey, 5.6, side < 0 ? sleeve : sd)}
-      ${limb(ex, ey, hx, hy, 4.6, side < 0 ? shade(sleeve, 0.92) : shade(sd, 0.92))}
-      ${handAt(hx, hy, skin)}`;
-    return cls ? `<g class="${cls}">${inner}</g>` : inner;
-  };
-  switch (pose) {
-    case "trabalhando": // antebraços p/ o teclado, digitando
-      return arm(-1, -14.6, -33, -7.6, -27.4, "arm-type-l") +
-             arm(1, 14.6, -33, 7.6, -27.4, "arm-type-r");
-    case "aguardando": // pasta/papel na frente
-      return `${arm(-1, -14.6, -36, -8.6, -32)}${arm(1, 14.6, -36, 8.6, -32)}
-        <g transform="rotate(-3 0 -36)"><rect x="-11" y="-46" width="22" height="19" fill="#e8e2d4" stroke="${OUT}" stroke-width="1.9"/>
-        ${R(-11, -46, 22, 3.8, "#8a6844")}${[0, 1, 2].map((i) => R(-7.4, -39.4 + i * 4.6, 14.8 - i * 3, 1.8, "#9aa3ad")).join("")}
-        <path d="M-7 -29.4 l2.6 2.6 l4.6 -5" stroke="#557d47" stroke-width="1.9" fill="none"/></g>
-        ${handAt(-9.4, -31, skin)}${handAt(9.4, -31, skin)}`;
-    case "bloqueado": // mão na cabeça + celular na outra
-      return `${arm(-1, -15, -42, -6.4, -59)}${arm(1, 14.6, -36, 2.4, -31)}
-        ${R(-1.4, -37.4, 5.6, 9, "#1c232f", `stroke="${OUT}" stroke-width="1.7" transform="rotate(8 1.4 -33)"`)}`;
-    case "concluido": // braço erguido com xícara
-      return `${arm(-1, -14.6, -36, -14.6, -24)}${arm(1, 15.4, -56, 18, -70)}${mug(19, -72, "#e8e2d4", 0.95)}`;
-    case "apresentando": // braço estendido p/ o quadro
-      return `${arm(-1, -14.6, -36, -13, -25)}${arm(1, 17, -50, 26, -56)}`;
-    case "livre":
-    case "cafe":
-      return seated
-        ? `${arm(-1, -14.6, -33, -8, -27)}${arm(1, 14.6, -35, 12.4, -36)}${mug(14, -37, "#e8e2d4", 0.95)}`
-        : `${arm(-1, -14.4, -36, -14.4, -24)}${arm(1, 14.6, -38, 12.6, -38)}${mug(14.4, -39, "#e8e2d4", 0.95)}`;
-    case "andando":
-      return arm(-1, -14.2, -36, -14.8, -23.6, "arm-walk-l") +
-             arm(1, 14.2, -36, 14.8, -23.6, "arm-walk-r");
-    default:
-      return arm(-1, -14.4, -36, -14.8, -23.6) + arm(1, 14.4, -36, 14.8, -23.6);
-  }
-}
-function legsShape(a, pose, seated) {
-  const o = outfitOf(a), p = o.pants, pd = shade(p, 0.72);
-  const shoe = (x) => `<polygon points="${x},-3.4 ${x + 9.4},-3.4 ${x + 10.6},0 ${x},0" fill="#1a1e26" stroke="${OUT}" stroke-width="1.7"/>`;
-  if (seated) {
-    return `${R(-10, -26, 20, 4.4, "#23262b")}${R(-2.2, -25.4, 4.4, 3, "#8b98a5")}
-      <polygon points="-10,-23 -2,-23 0.4,-11 -12.6,-10" fill="${p}" stroke="${OUT}" stroke-width="1.9"/>
-      <polygon points="2,-23 10,-23 12.6,-10 0.4,-11" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
-      <polygon points="-12.6,-10 -4.6,-11 -5.4,-2 -11.6,-2" fill="${shade(p, 0.9)}" stroke="${OUT}" stroke-width="1.9"/>
-      <polygon points="4.6,-11 12.6,-10 11.6,-2 5.4,-2" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
-      ${shoe(-12.4)}${shoe(3.4)}`;
-  }
-  const belt = `${R(-10, -32.4, 20, 4.4, "#23262b")}${R(-2.2, -31.8, 4.4, 3, "#8b98a5")}`;
-  if (pose === "andando") {
-    const leg = (side, cls) => `<g class="${cls}">
-      <polygon points="${side < 0 ? -9.6 : 1.6},-29 ${side < 0 ? -1.6 : 9.6},-29 ${side < 0 ? -2.4 : 8.6},-2.6 ${side < 0 ? -8.6 : 2.4},-2.6" fill="${side < 0 ? p : pd}" stroke="${OUT}" stroke-width="1.9"/>
-      ${shoe(side < 0 ? -9.4 : 1.4)}</g>`;
-    return belt + leg(1, "leg-walk-r") + leg(-1, "leg-walk-l");
-  }
-  return `${belt}
-    <polygon points="-9.6,-29 -1.6,-29 -2.4,-2.6 -8.6,-2.6" fill="${p}" stroke="${OUT}" stroke-width="1.9"/>
-    <polygon points="1.6,-29 9.6,-29 8.6,-2.6 2.4,-2.6" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
-    ${R(-6.2, -25, 1.4, 19, shade(p, 1.18), 'opacity=".6"')}
-    ${R(-8.6, -6.4, 6.2, 3.2, pd)}${R(2.4, -6.4, 6.2, 3.2, shade(p, 0.6))}
-    ${shoe(-9.4)}${shoe(1.4)}`;
-}
-function character(a, pose, seated = false, view = "front") {
-  const skin = a.skin, sd = shade(skin, 0.8);
-  const headTop = seated ? -60 : -66, chin = headTop + 14;
-  const phones = outfitOf(a).phones && pose === "trabalhando" && view !== "back"
-    ? `<path d="M-8.6 ${headTop + 7} L-8.6 ${headTop + 1} L8.6 ${headTop + 1} L8.6 ${headTop + 7}" fill="none" stroke="#1d2733" stroke-width="3"/>
-       ${R(-11.4, headTop + 4.4, 5, 9.4, "#33415c", `stroke="${OUT}" stroke-width="1.7"`)}
-       ${R(6.4, headTop + 4.4, 5, 9.4, "#33415c", `stroke="${OUT}" stroke-width="1.7"`)}` : "";
-  let head;
-  if (view === "back") {
-    head = `${R(-3.2, chin - 1, 6.4, 5.4, sd)}
-      <polygon points="-7.6,${headTop + 3} -4,${headTop} 4.6,${headTop} 7.6,${headTop + 3} 7.6,${chin - 2.6} 4,${chin} -4,${chin} -7.6,${chin - 2.6}" fill="${skin}" stroke="${OUT}" stroke-width="1.9"/>
-      <g transform="translate(0 ${headTop + 66})">${hairShape(a, "back")}</g>`;
-  } else {
-    head = `${R(-3.2, chin - 1, 6.4, 5.4, sd)}${R(-3.2, chin - 1, 6.4, 2.2, shade(skin, 0.66))}
-      ${R(-9.8, headTop + 7.4, 2.8, 5.8, skin, `stroke="${OUT}" stroke-width="1.7"`)}
-      ${R(7, headTop + 7.4, 2.8, 5.8, sd, `stroke="${OUT}" stroke-width="1.7"`)}
-      <polygon points="-7.6,${headTop + 3.4} -4.6,${headTop} 5,${headTop} 7.6,${headTop + 3.4} 7.6,${chin - 2.6} 4.4,${chin} -4,${chin} -7.6,${chin - 2.6}" fill="${skin}" stroke="${OUT}" stroke-width="1.9"/>
-      <polygon points="4,${headTop + 0.6} 7.6,${headTop + 3.4} 7.6,${chin - 2.6} 4.4,${chin} 3,${chin}" fill="${sd}" opacity=".5"/>
-      <g transform="translate(0 ${headTop + 66})">${faceShape(a, pose)}${hairShape(a, "front")}</g>`;
-  }
-  const longBack = hairStyleOf(a) === "long" && view !== "back"
-    ? `<g transform="translate(0 ${headTop + 66})"><polygon points="-8.6,-62 8.6,-62 9,-34 4,-30 -5,-30 -9,-36" fill="${shade(hairColorOf(a), 0.66)}" stroke="${OUT}" stroke-width="1.7"/></g>` : "";
-  return `<g class="char-body">
-    ${longBack}
-    ${legsShape(a, pose, seated)}
-    ${torsoShape(a, view, seated)}
-    ${armsShape(a, pose, view, seated)}
-    ${head}
-    ${phones}
-  </g>`;
-}
-/* grupo do agente na cena; (a,b) = pés na grade */
-function agentGroup(a, pos, pose, seated, view, flip) {
-  const p = iso(pos.a, pos.b);
-  const walking = pose === "andando";
-  const st = STATUSES[a.status];
-  return `<g class="agent pose-${a.status}${walking ? " walking" : ""}" data-agent="${a.id}"
-      data-sort="${depthOf(pos.a, pos.b).toFixed(2)}" data-view="${view}"
-      transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(1.14)"${walking && walks[a.id] ? ` style="--step:${(150 / walks[a.id].speed).toFixed(3)}s"` : ""}
-      tabindex="0" role="button" aria-label="${esc(a.name)} — ${esc(st.label)}">
-    <title>${esc(SHORT[a.id] || a.name)} — ${esc(st.label)}${a.task ? ": " + esc(a.task) : ""}</title>
-    <polygon class="focus-ring" opacity="0" points="0,-8 30,7 0,22 -30,7" fill="none" stroke="#7fb5ad" stroke-width="2.6" stroke-dasharray="7 5"/>
-    <ellipse cx="0" cy="4" rx="21" ry="7" fill="#141c28" opacity=".3"/>
-    <g class="char-flip" transform="scale(${flip} 1)">${character(a, pose, seated, view)}</g>
-  </g>`;
-}
-
-/* lugares em pé por status (ordem = preferência) */
-const SPOTS = {
-  aguardando: [ // whiteboard / reunião (nordeste) e centro
-    { a: 13.7, b: 2.2, pose: "apresentando", flip: 1 },
-    { a: 16.6, b: 4.9, pose: "aguardando", flip: -1 },
-    { a: 12.7, b: 3.4, pose: "aguardando", flip: 1 },
-    { a: 17.3, b: 3.1, pose: "aguardando", flip: -1 },
-    { a: 13.9, b: 4.6, pose: "aguardando", flip: 1 },
-    { a: 11.6, b: 4.8, pose: "aguardando", flip: 1 },
-    { a: 15.0, b: 5.9, pose: "aguardando", flip: -1 },
-    { a: 12.2, b: 6.2, pose: "aguardando", flip: 1 },
-    { a: 16.1, b: 3.8, pose: "aguardando", flip: -1 },
-    { a: 11.0, b: 7.2, pose: "aguardando", flip: 1 },
-    { a: 14.4, b: 7.6, pose: "aguardando", flip: -1 },
-    { a: 10.9, b: 5.4, pose: "aguardando", flip: 1 },
-    { a: 13.2, b: 6.8, pose: "aguardando", flip: -1 },
-    { a: 12.6, b: 8.2, pose: "aguardando", flip: 1 },
-    { a: 15.8, b: 6.2, pose: "aguardando", flip: -1 },
-    { a: 10.6, b: 8.6, pose: "aguardando", flip: 1 },
-  ],
-  bloqueado: [ // diante da mesa de coordenação e perto da reunião
-    { a: 5.0, b: 11.0, pose: "bloqueado", flip: -1 },
-    { a: 5.1, b: 12.5, pose: "bloqueado", flip: -1 },
-    { a: 5.0, b: 14.0, pose: "bloqueado", flip: -1 },
-    { a: 5.9, b: 11.7, pose: "bloqueado", flip: -1 },
-    { a: 5.9, b: 13.3, pose: "bloqueado", flip: -1 },
-    { a: 12.6, b: 5.0, pose: "bloqueado", flip: 1 },
-    { a: 17.5, b: 4.8, pose: "bloqueado", flip: -1 },
-    { a: 7.5, b: 10.2, pose: "bloqueado", flip: -1 },
-    { a: 7.5, b: 12.6, pose: "bloqueado", flip: -1 },
-    { a: 11.0, b: 6.9, pose: "bloqueado", flip: 1 },
-    { a: 16.2, b: 7.2, pose: "bloqueado", flip: -1 },
-    { a: 10.5, b: 8.3, pose: "bloqueado", flip: 1 },
-    { a: 18.1, b: 8.2, pose: "bloqueado", flip: -1 },
-    { a: 6.6, b: 9.6, pose: "bloqueado", flip: -1 },
-    { a: 7.4, b: 14.6, pose: "bloqueado", flip: -1 },
-    { a: 15.0, b: 5.6, pose: "bloqueado", flip: -1 },
-  ],
-  cafe: [ // canto café (sudeste) e arredores
-    { a: 19.4, b: 11.0, flip: 1 },
-    { a: 20.9, b: 15.0, sitting: true, flip: -1 },
-    { a: 18.3, b: 11.7, flip: 1 },
-    { a: 16.9, b: 8.5, flip: 1 },
-    { a: 20.7, b: 13.3, flip: -1 },
-    { a: 18.9, b: 14.3, sitting: true, flip: 1 },
-    { a: 17.3, b: 10.4, flip: 1 },
-    { a: 21.8, b: 14.9, flip: -1 },
-    { a: 19.1, b: 12.7, flip: 1 },
-    { a: 18.7, b: 15.3, sitting: true, flip: 1 },
-    { a: 20.4, b: 11.9, flip: -1 },
-    { a: 16.3, b: 15.7, flip: 1 },
-    { a: 21.7, b: 10.1, flip: -1 },
-    { a: 18.3, b: 9.3, flip: 1 },
-    { a: 15.4, b: 8.0, flip: 1 },
-    { a: 21.9, b: 16.1, flip: -1 },
-    { a: 17.6, b: 11.3, flip: 1 },
-    { a: 19.9, b: 9.1, flip: -1 },
-  ],
-};
-function cubicleBounds(post) {
-  const r = deskRect(post), c = chairSpot(post);
-  return {
-    a1: Math.min(r.a, c.a - 0.45), a2: Math.max(r.a + r.w, c.a + 0.45),
-    b1: Math.min(r.b, c.b - 0.45), b2: Math.max(r.b + r.d, c.b + 0.45),
-  };
-}
-function computeLayout() {
-  const byStatus = {};
-  for (const a of agents) (byStatus[a.status] = byStatus[a.status] || []).push(a);
-  const map = {}, nextSlots = {}, takenPos = [];
-  const farEnough = (a, b) => takenPos.every((p) => Math.hypot(p.a - a, p.b - b) >= 1.02);
-  // trabalhando: cada um na própria mesa
-  for (const a of byStatus.trabalhando || []) {
+  for (const a of agents) {
     const post = POSTS[a.id];
     if (!post) continue;
-    const c = chairSpot(post);
-    const view = (post.facing === "NO" || post.facing === "NE") ? "back" : "front";
-    const flip = (post.facing === "NO" || post.facing === "SO") ? -1 : 1;
-    map[a.id] = { a: c.a, b: c.b, pose: "trabalhando", sitting: true, view, flip, key: `mesa:${a.id}` };
-    nextSlots[a.id] = map[a.id].key;
-    takenPos.push(c);
+    const s = postScale(post), tl = baiaTopLeft(post), d0 = depthOf(post.a, post.b);
+    const part = (key, depth, agentKey) => push(depth, (ctx) => {
+      const spr = agentKey ? agentSprite(a.id, agentKey) : spriteOf([key]);
+      drawSprite(ctx, spr, tl.x, tl.y, s);
+    }, tl.x + 180 * s, tl.y + 150 * s);
+    part("divisoria-esq", d0 + 0.35);
+    part("divisoria-dir", d0 + 0.4);
+    part("mesa", d0 + 2.0);
+    part("monitores", d0 + 1.75);
+    part("teclado", d0 + 2.05);
+    part("planta", d0 + 2.3);
+    const seated = agentSeatedHere(a);
+    part(null, d0 + 3.65 * s, seated ? "cadeira-costas" : "cadeira-frente");
   }
-  const groups = [
-    ["aguardando", byStatus.aguardando || []],
-    ["bloqueado", byStatus.bloqueado || []],
-    ["cafe", [...(byStatus.concluido || []), ...(byStatus.livre || [])]],
-  ];
-  for (const [cat, list] of groups) {
-    const pool = SPOTS[cat].map((s, i) => ({ ...s, key: `${cat}:${i}` }));
-    const used = new Set(), assigned = new Map();
-    for (const a of list) { // mantém o lugar se já estava nele
-      const spot = pool.find((sp) => sp.key === prevSlots[a.id] && !used.has(sp.key) && farEnough(sp.a, sp.b));
-      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
-    }
-    for (const a of list) {
-      if (assigned.has(a.id)) continue;
-      const spot = pool.find((sp) => !used.has(sp.key) && farEnough(sp.a, sp.b))
-        || pool.find((sp) => !used.has(sp.key));
-      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
-    }
-    for (const a of list) {
-      const spot = assigned.get(a.id);
-      if (!spot) continue;
-      const pose = cat === "cafe" ? (a.status === "concluido" ? "concluido" : "cafe") : spot.pose;
-      map[a.id] = { a: spot.a, b: spot.b, pose, sitting: !!spot.sitting,
-                    view: "front", flip: spot.flip || 1, key: spot.key };
-      nextSlots[a.id] = spot.key;
-    }
-  }
-  prevSlots = nextSlots;
-  return map;
+  staticEntities = entities;
 }
-
-/* ================= cena ================= */
-function tileFill(a, b) {
-  const ca = a + 0.5, cb = b + 0.5;
-  if (ca >= 8 && ca < 10 && cb >= 2) return "#5b6f89";                    // corredor
-  if (cb >= 12 && cb < 13 && ca >= 5.5 && ca < 8) return "#5b6f89";       // ramal coordenação
-  if (ca >= 0.5 && ca < 5.5 && cb >= 9.5 && cb < 15.5) {                 // tapete
-    const edge = ca < 1.5 || ca >= 4.5 || cb < 10.5 || cb >= 14.5;
-    return edge ? "#46507a" : "#59628f";
-  }
-  if (ca >= 18 && cb >= 10) return (a + b) % 2 ? "#c2b096" : "#cbb69c";   // café, tom quente
-  const h = (a * 7 + b * 13) % 5;
-  return h < 3 ? "#cbbda3" : "#bfae93";
-}
-function floorSVG() {
-  let out = "";
-  // espessura da laje nas bordas frontais
-  const sw1 = iso(0, GB), sw2 = iso(GA, GB), se2 = iso(GA, 0);
-  out += poly([sw1, sw2, { x: sw2.x, y: sw2.y + 24 }, { x: sw1.x, y: sw1.y + 24 }], "#6d6154");
-  out += poly([sw2, se2, { x: se2.x, y: se2.y + 24 }, { x: sw2.x, y: sw2.y + 24 }], "#5d5247");
-  for (let b = 0; b < GB; b++) for (let a = 0; a < GA; a++) {
-    const c1 = iso(a, b), c2 = iso(a + 1, b), c3 = iso(a + 1, b + 1), c4 = iso(a, b + 1);
-    out += `<polygon points="${P([c1, c2, c3, c4])}" fill="${tileFill(a, b)}" stroke="#93876f" stroke-width="1.4"/>`;
-  }
-  // filetes e linha central tracejada do corredor
-  const line = (a1, b1, a2, b2, color, w, dash = "") => {
-    const p1 = iso(a1, b1), p2 = iso(a2, b2);
-    return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
-  };
-  out += line(8, 2, 8, 17, "#a9bfd1", 2.6) + line(10, 2, 10, 17, "#a9bfd1", 2.6);
-  out += line(9, 2.3, 9, 16.8, "#a9bfd1", 2.6, "17 11");
-  out += line(5.5, 12, 8, 12, "#a9bfd1", 2.2) + line(5.5, 13, 8, 13, "#a9bfd1", 2.2);
-  out += line(8, 2, 10, 2, "#a9bfd1", 2.6);
-  return out;
-}
-function wallsSVG() {
-  let out = "";
-  out += isoWall(0, 0, GA, 0, WALL_H, "#cfe0d2", "#e6efe4");   // parede NE
-  out += isoWall(0, 0, 0, GB, WALL_H, "#b9cfc0", "#d8e6da");   // parede NO
-  const skirt = (a1, b1, a2, b2) => {
-    const p1 = iso(a1, b1), p2 = iso(a2, b2);
-    return `<line x1="${p1.x}" y1="${p1.y - 9}" x2="${p2.x}" y2="${p2.y - 9}" stroke="#9db4a4" stroke-width="9"/>`;
-  };
-  out += skirt(0, 0, GA, 0) + skirt(0, 0, 0, GB);
-  // relógio na parede NO
-  const cp = iso(0, 6.4);
-  const now = new Date();
-  const secA = now.getSeconds() * 6, minA = now.getMinutes() * 6 + secA / 60;
-  const hourA = (now.getHours() % 12) * 30 + minA / 12;
-  out += `<g transform="translate(${cp.x + 26} ${cp.y - 40})">
-    <circle r="15" fill="#eceade" stroke="#4a3f30" stroke-width="3.4"/>
-    <line class="clock-hour" style="transform-origin:0 0;--a0:${hourA}deg" x1="0" y1="0" x2="0" y2="-7.6" stroke="#2c313a" stroke-width="2.6"/>
-    <line class="clock-minute" style="transform-origin:0 0;--a0:${minA - 90}deg" x1="0" y1="0" x2="10.4" y2="0" stroke="#2c313a" stroke-width="2"/>
-    <line class="clock-second" style="transform-origin:0 0;--a0:${secA}deg" x1="0" y1="3.6" x2="0" y2="-11.4" stroke="#a85f45" stroke-width="1.3"/>
-    <circle r="1.9" fill="#4a3f30"/></g>`;
-  // placa da área de coordenação na parede NO
-  out += `<g transform="matrix(0.894 -0.447 0 1 ${iso(0, 14.6).x} ${iso(0, 14.6).y - 52})">
-    ${R(0, 0, 168, 30, "#2e3542", `stroke="${OUT}" stroke-width="2.4"`)}
-    <text x="84" y="20.5" text-anchor="middle" font-size="16.5" font-weight="700" letter-spacing="3.4" fill="#d7e1ea" font-family="monospace">COORDENAÇÃO</text></g>`;
-  return out;
-}
-function whiteboardEntity() {
-  // quadro em cavalete perto da parede NE, virado p/ o corredor
-  const a0 = 13.9, b0 = 1.15, w = 150, h = 62, z = 20;
-  const p1 = iso(a0, b0), p2 = iso(a0 + 2.35, b0);
-  let svg = shadowAt(a0 + 1.17, b0 + 0.25, 62, 0.3);
-  svg += `<line x1="${p1.x + 14}" y1="${p1.y - z}" x2="${p1.x + 4}" y2="${p1.y + 4}" stroke="#5d6a76" stroke-width="4"/>
-          <line x1="${p2.x - 14}" y1="${p2.y - z}" x2="${p2.x - 4}" y2="${p2.y + 4}" stroke="#5d6a76" stroke-width="4"/>
-          ${R(p1.x, p1.y + 2, 7, 5, "#2c313a")}${R(p2.x - 7, p2.y + 2, 7, 5, "#2c313a")}`;
-  let inner = R(0, 0, w, h, "#eceade", `stroke="#7c8894" stroke-width="4"`);
-  inner += R(12, 11, 30, 19, "#dfe5ea", `stroke="#5b6f89" stroke-width="2.4"`) +
-    R(58, 11, 30, 19, "#e7dfd2", `stroke="#b08968" stroke-width="2.4"`) +
-    R(104, 11, 30, 19, "#dde6da", `stroke="#63915f" stroke-width="2.4"`) +
-    `<path d="M42 20.5 h13 M88 20.5 h13" stroke="#5b6f89" stroke-width="2.6"/>` +
-    `<path d="M51 16 l6 4.5 l-6 4.5 M97 16 l6 4.5 l-6 4.5" stroke="#5b6f89" stroke-width="2.4" fill="none"/>` +
-    R(12, 39, 52, 4, "#9aa3ad") + R(12, 47, 38, 4, "#b9b2a2") +
-    [0.4, 0.75, 0.55].map((v, i) => R(96 + i * 14, 54 - v * 18, 9, v * 18, ["#5b6f89", "#b08968", "#63915f"][i])).join("");
-  svg += `<g transform="matrix(0.894 0.447 0 1 ${p1.x} ${p1.y - z - h})">${inner}</g>`;
-  return svg;
-}
-function coffeeEntities() {
-  const out = [];
-  const push = (a, b, svg) => out.push({ d: depthOf(a, b), svg: `<g data-sort="${depthOf(a, b).toFixed(2)}">${svg}</g>` });
-  // balcão em L + máquina + xícaras
-  let counter = shadowAt(21.85, 12.1, 76, 0.3) +
-    isoBox(21.2, 10.2, 1.3, 3.8, 38, "#8a7260", "#6e5a49", "#5d4c3d") +
-    isoBox(19.9, 13.1, 1.3, 0.95, 38, "#8a7260", "#6e5a49", "#5d4c3d");
-  counter += isoBox(21.42, 10.55, 0.85, 0.85, 30, "#3a4354", "#333b47", "#262e3a", 38);
-  const mp = iso(21.85, 11.4);
-  counter += `<rect class="led-blink" x="${mp.x - 3}" y="${mp.y - 38 - 24}" width="5" height="5" fill="#e05a4e"/>` +
-    R(mp.x - 9, mp.y - 38 - 14, 18, 4, "#c0c8d2") + mug(mp.x, mp.y - 38 - 2, "#e8e2d4", 0.95);
-  const c1 = iso(21.7, 12.6), c2 = iso(21.6, 13.5), c3 = iso(20.5, 13.55);
-  counter += mug(c1.x, c1.y - 38, "#d8c9a3", 0.9) + mug(c2.x, c2.y - 38, "#e8e2d4", 0.9) +
-    mug(c3.x, c3.y - 38, "#9fb4a8", 0.9);
-  counter += isoBox(21.55, 12.95, 0.5, 0.5, 17, "#b08968", "#9a7a52", "#7d6242", 38); // pote
-  push(21.85, 12.1, counter);
-  // placa CAFÉ sobre o balcão
-  const sp = iso(19.8, 8.9);
-  push(19.8, 8.9, `<line x1="${sp.x - 34}" y1="${sp.y - 66}" x2="${sp.x - 34}" y2="${sp.y - 8}" stroke="#5d4630" stroke-width="3.4"/>
-    <line x1="${sp.x + 34}" y1="${sp.y - 66}" x2="${sp.x + 34}" y2="${sp.y - 8}" stroke="#5d4630" stroke-width="3.4"/>
-    <g transform="matrix(0.894 0.447 0 1 ${sp.x - 52} ${sp.y - 96})">
-      ${R(0, 0, 116, 30, "#2e3542", `stroke="${OUT}" stroke-width="2.4"`)}
-      <text x="58" y="21" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="5" fill="#d8c9a3" font-family="monospace">CAFÉ</text></g>`);
-  // geladeira
-  push(20.8, 9.95, shadowAt(20.8, 9.95, 34) + isoBox(20.3, 9.5, 1.0, 0.9, 66, "#9fabb7", "#8b98a5", "#788695") +
-    (() => { const p = iso(21.3, 9.95); return `<line x1="${p.x - 22}" y1="${p.y - 42}" x2="${p.x + 16}" y2="${p.y - 23}" stroke="${OUT}" stroke-width="2.4"/>` +
-      R(p.x + 8, p.y - 58, 3.4, 18, "#4a5560") + R(p.x - 16, p.y - 56, 13, 16, "#e8e2d4", `stroke="${OUT}" stroke-width="1.6"`); })());
-  // mesinha redonda + cadeiras
-  const tp = iso(19.9, 14.35);
-  push(19.9, 14.35, `${shadowAt(19.9, 14.35, 42)}
-    <rect x="${tp.x - 4}" y="${tp.y - 26}" width="8" height="26" fill="#5d4630"/>
-    <ellipse cx="${tp.x}" cy="${tp.y - 26}" rx="44" ry="17" fill="#7d5636" stroke="${OUT}" stroke-width="2.2"/>
-    <ellipse cx="${tp.x}" cy="${tp.y - 30}" rx="44" ry="17" fill="#9c6c44" stroke="${OUT}" stroke-width="2.2"/>
-    ${mug(tp.x - 18, tp.y - 32, "#e8e2d4", 0.92)}${mug(tp.x + 17, tp.y - 29, "#d8c9a3", 0.92)}`);
-  push(18.9, 14.3, visitorChair(18.9, 14.3, "SE"));
-  push(20.9, 15.0, visitorChair(20.9, 15.0, "NO"));
-  // sofá
-  push(18.9, 15.1, shadowAt(18.9, 15.1, 62, 0.3) +
-    isoBox(17.9, 14.75, 2.1, 0.95, 26, "#718576", "#5f7263", "#4a5c4f") +
-    isoBox(17.9, 15.35, 2.1, 0.35, 44, "#5f7263", "#4a5c4f", "#3d4c41") +
-    isoBox(17.9, 14.75, 0.35, 0.95, 38, "#667a6a", "#55685a", "#46584b") +
-    isoBox(19.65, 14.75, 0.35, 0.95, 38, "#667a6a", "#55685a", "#46584b"));
-  // banquetas junto ao balcão
-  for (const [a, b] of [[20.55, 11.15], [20.55, 12.45]]) {
-    const p = iso(a, b);
-    push(a, b, `${shadowAt(a, b, 19)}
-      <line x1="${p.x}" y1="${p.y - 4}" x2="${p.x}" y2="${p.y - 27}" stroke="#3a3f4a" stroke-width="4.4"/>
-      <ellipse cx="${p.x}" cy="${p.y - 29}" rx="17" ry="7.4" fill="#7d5636" stroke="${OUT}" stroke-width="2"/>
-      <ellipse cx="${p.x}" cy="${p.y - 32}" rx="17" ry="7.4" fill="#9c6c44" stroke="${OUT}" stroke-width="2"/>`);
-  }
-  return out;
-}
-function decorEntities() {
-  const out = [];
-  const push = (a, b, svg) => out.push({ d: depthOf(a, b), svg: `<g data-sort="${depthOf(a, b).toFixed(2)}">${svg}</g>` });
-  // arquivos na parede NE / centro-norte
-  push(12.65, 0.65, cabinet(12.25, 0.3, 0.85, 0.7, 58));
-  push(17.65, 0.65, cabinet(17.25, 0.3, 0.85, 0.7, 48));
-  push(10.45, 0.65, cabinet(9.9, 0.3, 1.1, 0.7, 52));
-  push(11.35, 0.85, plant(11.35, 0.85, 1));
-  // mesa de apoio da reunião
-  push(15.1, 5.3, shadowAt(15.1, 5.3, 48, 0.3) +
-    isoBox(14.35, 4.85, 1.5, 0.9, 32, "#c08a5c", "#9c6c44", "#7d5636") +
-    paperAt(14.85, 5.25, 32) + paperAt(15.45, 5.4, 32));
-  // sala de coordenação: arquivo, planta, visitantes, divisória parcial
-  push(0.95, 10.35, cabinet(0.5, 9.95, 0.9, 0.8, 56));
-  push(0.85, 15.55, plant(0.85, 15.55, 1.08));
-  push(4.35, 11.15, visitorChair(4.35, 11.15, "NO"));
-  push(4.55, 13.95, visitorChair(4.55, 13.95, "NO"));
-  out.push({ d: depthOf(5.5, 10.7), svg: `<g data-sort="${depthOf(5.5, 10.7).toFixed(2)}">${isoWall(5.5, 9.5, 5.5, 12, 42, "#79ada4", "#c4dcd2")}</g>` });
-  // plantas restantes (máx. 4 no andar)
-  push(22.25, 15.9, plant(22.25, 15.9, 1.02));
-  push(22.35, 0.85, plant(22.35, 0.85, 0.94));
-  // caixas / servidor no centro-oeste livre
-  push(2.2, 7.6, shadowAt(2.2, 7.6, 40, 0.3) +
-    isoBox(1.75, 7.2, 0.95, 0.8, 34, "#b5966f", "#9a7a52", "#7d6242") +
-    isoBox(1.95, 7.32, 0.7, 0.6, 28, "#c2a37a", "#a98a64", "#8f7350", 34));
-  push(6.9, 8.3, shadowAt(6.9, 8.3, 32, 0.3) +
-    isoBox(6.55, 7.95, 0.72, 0.72, 72, "#333c49", "#2c3644", "#232b36") +
-    [0, 1, 2, 3].map((i) => {
-      const p = iso(7.27, 8.31);
-      return `<rect class="led-blink" style="animation-delay:${i * 0.43}s" x="${p.x - 14}" y="${p.y - 62 + i * 15}" width="4.4" height="4.4" fill="${i % 2 ? "#e0a83c" : "#57c46a"}"/>` +
-        R(p.x - 6, p.y - 62 + i * 15, 15, 3, "#171d26");
-    }).join(""));
-  return out;
-}
-function sceneSVG() {
-  const entities = [];
-  const push = (d, svg) => entities.push({ d, svg: `<g data-sort="${d.toFixed(2)}">${svg}</g>` });
-  for (const e of decorEntities()) entities.push(e);
-  for (const e of coffeeEntities()) entities.push(e);
-  entities.push({ d: depthOf(15.1, 1.4), svg: `<g data-sort="${depthOf(15.1, 1.4).toFixed(2)}">${whiteboardEntity()}</g>` });
-  for (const [id, post] of Object.entries(POSTS)) {
-    // divisórias nos dois lados do fundo (NO e NE) do cubículo
-    if (!post.director) {
-      const bd = cubicleBounds(post);
-      push(depthOf(bd.a1, post.b), isoWall(bd.a1, bd.b1, bd.a1, bd.b2, PART_H, "#79ada4", "#c4dcd2"));
-      push(depthOf(post.a, bd.b1), isoWall(bd.a1, bd.b1, bd.a2, bd.b1, PART_H, "#a7c6bc", "#c4dcd2"));
-    }
-    const c = chairSpot(post);
-    const chairOff = post.facing === "NO" ? 0.22 : -0.22;
-    push(depthOf(c.a, c.b) + chairOff, officeChair(c.a, c.b, post.facing, !!post.director));
-    push(depthOf(post.a, post.b) + 0.08, deskEntity(id, post));
-  }
+function buildEntities() {
+  if (!staticEntities) rebuildStaticEntities();
+  const entities = staticEntities.slice();
+  const push = (depth, draw, cx, cy) => entities.push({ depth, draw, cx, cy });
   for (const a of agents) {
     const t = layout[a.id];
     if (!t) continue;
-    const pos = positions[a.id] || { a: t.a, b: t.b };
+    const pos = positions[a.id] || t;
     const walking = !!walks[a.id];
-    const view = walking ? (walks[a.id].view || "front") : t.view;
-    const flip = walking ? (facing[a.id] || 1) : t.flip;
-    entities.push({ d: depthOf(pos.a, pos.b),
-      svg: agentGroup(a, pos, walking ? "andando" : t.pose, walking ? false : t.sitting, view, flip) });
+    const seated = !walking && t.pose === "sentado";
+    const depth = seated
+      ? depthOf(POSTS[a.id].a, POSTS[a.id].b) + 3.55 * postScale(POSTS[a.id])
+      : depthOf(pos.a, pos.b);
+    const ap = iso(pos.a, pos.b);
+    push(depth, (ctx) => drawAgent(ctx, a, pos, walking, seated), ap.x, ap.y - 70);
   }
-  entities.sort((p, q) => p.d - q.d);
-  const c = counts();
-  /* no celular o viewBox é recortado nas margens vazias do desenho
-     (centro preservado em VW/2,VH/2 p/ as plaquinhas seguirem a mesma
-     matemática): o andar inteiro ganha largura sem cortar as laterais */
-  const vb = isMobileViewport()
-    ? { x: 44, y: 44, w: 1448, h: 832 }
-    : { x: 0, y: 0, w: VW, h: VH };
-  return `<svg id="office-svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}" role="img"
-      aria-label="Escritório isométrico de andar aberto: ${c.total} agentes, ${c.trabalhando} trabalhando, ${c.aguardando} aguardando revisão, ${c.bloqueado} bloqueados, ${c.concluido} concluídos e ${c.livre} livres">
-    ${floorSVG()}
-    ${wallsSVG()}
-    <g id="entities">${entities.map((e) => e.svg).join("")}</g>
-  </svg>`;
+  entities.sort((p, q) => p.depth - q.depth);
+  return entities;
+}
+function drawAgent(ctx, a, pos, walking, seated) {
+  const t = layout[a.id];
+  if (seated) {
+    const post = POSTS[a.id], s = postScale(post), tl = baiaTopLeft(post);
+    const spr = agentSprite(a.id, "sentado");
+    const off = (spr && spr.baiaOffset) || [98, 84];
+    if (a.id === selectedId) drawSelectionRing(ctx, chairSpot(post));
+    if (!drawSprite(ctx, spr, tl.x + off[0] * s, tl.y + off[1] * s, s))
+      drawMissingMarker(ctx, iso(pos.a, pos.b), a);
+    return;
+  }
+  const p = iso(pos.a, pos.b);
+  drawContactShadow(ctx, p);
+  if (a.id === selectedId) drawSelectionRing(ctx, pos);
+  let spr = null;
+  if (walking) {
+    const w = walks[a.id];
+    const frame = 1 + (Math.floor(w.traveled / 36) % 4);
+    spr = agentSprite(a.id, `anda-${w.dir}-${frame}`) || agentSprite(a.id, `pe-${w.dir}`);
+  } else {
+    spr = agentSprite(a.id, `pe-${(t && t.dir) || "SE"}`);
+  }
+  if (!drawSprite(ctx, spr, p.x, p.y, CHAR_SCALE)) drawMissingMarker(ctx, p, a);
+}
+/* UI sobre a cena (não são objetos): sombra, seleção, marcador de falta */
+function drawContactShadow(ctx, p) {
+  ctx.save();
+  ctx.fillStyle = "rgba(20,26,36,.28)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 2, 31, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawSelectionRing(ctx, pos) {
+  const p = iso(pos.a, pos.b);
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 2, 41, 13, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawMissingMarker(ctx, p, a) {
+  ctx.save();
+  ctx.fillStyle = mix(a.color || "#888888", "#3a3f4a", 0.35);
+  ctx.strokeStyle = "#1d2733";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y - 66, 25, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText((SHORT[a.id] || a.name).slice(0, 1), p.x, p.y - 65);
+  ctx.restore();
 }
 
 /* ================= caminhada pelo corredor =================
-   A* na grade com custo menor no corredor/ramais: quem muda de status
-   anda pelo piso, desviando de mesas, divisórias e móveis. Sem pulo,
-   sem teleporte (exceto prefers-reduced-motion). */
+   A* na grade com custo menor no corredor central: quem muda de status
+   anda pelo piso, desviando de mesas, divisórias e móveis das zonas.
+   4 direções (NE/SE/SO/NO), ~305px/s do mundo, sem pulo nem teleporte
+   (exceto prefers-reduced-motion). */
 function obstacleRects(from, to) {
   const rects = [];
   const inside = (r, p) => p.a > r.a1 - 0.05 && p.a < r.a2 + 0.05 && p.b > r.b1 - 0.05 && p.b < r.b2 + 0.05;
   const add = (r) => { if (!inside(r, from) && !inside(r, to)) rects.push(r); };
   for (const post of Object.values(POSTS)) {
-    const dr = deskRect(post);
-    add({ a1: dr.a - 0.08, a2: dr.a + dr.w + 0.08, b1: dr.b - 0.08, b2: dr.b + dr.d + 0.08 });
-    if (!post.director) {
-      const bd = cubicleBounds(post);
-      add({ a1: bd.a1 - 0.09, a2: bd.a1 + 0.09, b1: bd.b1, b2: bd.b2 });       // divisória NO
-      add({ a1: bd.a1, a2: bd.a2, b1: bd.b1 - 0.09, b2: bd.b1 + 0.09 });       // divisória NE
-      const c = chairSpot(post);                                                // cadeira alheia
-      add({ a1: c.a - 0.34, a2: c.a + 0.34, b1: c.b - 0.34, b2: c.b + 0.34 });
-    }
+    const s = postScale(post);
+    add({ a1: post.a + 0.13 * s, a2: post.a + 0.31 * s, b1: post.b, b2: post.b + 2.7 * s }); // divisória esq
+    add({ a1: post.a, a2: post.a + 2.7 * s, b1: post.b + 0.13 * s, b2: post.b + 0.31 * s }); // divisória dir
+    add({ a1: post.a + 1.15 * s, a2: post.a + 2.78 * s, b1: post.b + 0.25 * s, b2: post.b + 1.68 * s }); // mesa
+    const c = chairSpot(post);
+    add({ a1: c.a - 0.34, a2: c.a + 0.34, b1: c.b - 0.34, b2: c.b + 0.34 });                  // cadeira
   }
   const fixed = [
-    [13.8, 16.45, 0.75, 1.55],   // whiteboard
-    [14.3, 15.9, 4.8, 5.8],      // mesa de reunião
-    [21.1, 22.6, 10.1, 14.1],    // balcão café
-    [19.8, 21.2, 13.0, 14.15],   // balcão L
-    [20.2, 21.4, 9.4, 10.5],     // geladeira
-    [19.35, 20.45, 13.8, 14.9],  // mesinha redonda
-    [17.8, 20.1, 14.65, 15.75],  // sofá
-    [12.15, 13.2, 0.2, 1.1], [17.15, 18.2, 0.2, 1.1], [9.8, 11.1, 0.2, 1.1], // arquivos
-    [0.4, 1.5, 9.85, 10.85],     // arquivo coordenação
-    [5.41, 5.59, 9.5, 12],       // divisória parcial coordenação
-    [1.65, 2.8, 7.1, 8.1],       // caixas
-    [6.45, 7.37, 7.85, 8.77],    // servidor
-    [10.95, 11.75, 0.45, 1.25], [21.85, 22.65, 0.45, 1.25], [21.85, 22.65, 15.5, 16.3], [0.45, 1.25, 15.15, 15.95], // plantas
-    [20.2, 20.9, 10.8, 11.5], [20.2, 20.9, 12.1, 12.8], // banquetas
-    [4.0, 4.7, 10.8, 11.5], [4.2, 4.9, 13.6, 14.3], // cadeiras de visitante
+    [13.2, 16.0, 4.6, 6.3],    // mesa de reunião
+    [16.6, 18.1, 4.1, 5.2],    // whiteboard
+    [18.05, 18.85, 7.85, 8.65], // planta na ponta leste do corredor
+    [16.1, 18.2, 9.9, 11.5],   // bancada do café
+    [13.3, 15.8, 14.2, 15.9],  // sofá
+    [14.5, 16.0, 13.4, 14.7],  // mesa de café
+    [16.4, 17.5, 13.4, 14.5],  // poltrona descanso
+    [2.0, 3.1, 14.7, 15.8],    // poltrona de visitante
+    [17.9, 18.7, 15.85, 16.65], [12.45, 13.25, 15.95, 16.75], // plantas café
+    [0.15, 0.95, 7.9, 8.7],    // planta corredor oeste
+    [0.2, 1.0, 15.8, 16.6],    // planta coordenação
+    [11.15, 11.95, 3.75, 4.55], // planta reunião
   ];
   for (const [a1, a2, b1, b2] of fixed) add({ a1, a2, b1, b2 });
   return rects;
@@ -962,7 +717,7 @@ function routeTo(from, to) {
   const rects = obstacleRects(from, to);
   const CELL = 0.25, W = Math.ceil(GA / CELL), H = Math.ceil(GB / CELL);
   const walkable = (a, b) => {
-    if (a < 0.32 || a > GA - 0.32 || b < 0.32 || b > GB - 0.32) return false;
+    if (a < 0.28 || a > GA - 0.28 || b < 0.28 || b > GB - 0.28) return false;
     return !rects.some((r) => a > r.a1 && a < r.a2 && b > r.b1 && b < r.b2);
   };
   const center = (cx, cy) => ({ a: cx * CELL + CELL / 2, b: cy * CELL + CELL / 2 });
@@ -980,12 +735,10 @@ function routeTo(from, to) {
     return [cx, cy];
   };
   const cellCost = (a, b) => {
-    const corridor = (a >= 7.9 && a <= 10.1 && b >= 1.9) ||
-      (b >= 11.9 && b <= 13.1 && a >= 5.4 && a <= 10.1) ||
-      (a <= 5.6 && b >= 9.4 && b <= 15.6) ||          // coordenação
-      (a >= 12.4 && b <= 5.6) ||                       // reunião/whiteboard
-      (a >= 16.8 && b >= 8.2);                         // café e acesso
-    return corridor ? 1 : 1.5;
+    if (b >= CORRIDOR.b1 && b <= CORRIDOR.b2) return 1;                 // corredor central
+    if ((a >= 11.2 && b < CORRIDOR.b1) || (a >= 12.2 && b > CORRIDOR.b2) ||
+        (a < 4.5 && b > CORRIDOR.b2)) return 1.15;                      // reunião/café/coordenação
+    return 1.6;                                                         // entre cubículos
   };
   const start = nearestFree(from), goal = nearestFree(to);
   const key = (x, y) => y * W + x;
@@ -1034,7 +787,7 @@ function routeTo(from, to) {
   const raw = [{ ...from }, ...cells.map(([x, y]) => center(x, y)), { ...to }];
   const los = (p, q) => {
     const d = Math.hypot(q.a - p.a, q.b - p.b);
-    if (d > 3.6) return false; // atalhos curtos: preserva o desenho do corredor
+    if (d > 3.6) return false;
     const steps = Math.max(1, Math.ceil(d / 0.12));
     for (let i = 1; i < steps; i++) {
       const a = p.a + (q.a - p.a) * i / steps, b = p.b + (q.b - p.b) * i / steps;
@@ -1066,63 +819,18 @@ function startWalks() {
       delete walks[a.id];
     } else {
       const seed = [...a.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
-      walks[a.id] = { pts: routeTo(pos, t), seg: 0, speed: 238 + (seed % 5) * 9, view: "front" };
+      walks[a.id] = { pts: routeTo(pos, t), seg: 0,
+                      speed: 296 + (seed % 5) * 5, dir: t.dir || "SE", traveled: 0 };
     }
   }
 }
-function agentNode(id) {
-  const cached = agentNodes[id];
-  if (cached && cached.isConnected) return cached;
-  const node = document.querySelector(`#scene .agent[data-agent="${id}"]`);
-  if (node) agentNodes[id] = node;
-  return node;
-}
-function sortEntities(force = false) {
-  const now = performance.now();
-  if (!force && now - lastSortAt < 110) return;
-  lastSortAt = now;
-  const box = $("#entities");
-  if (!box) return;
-  [...box.children]
-    .sort((p, q) => (+p.dataset.sort || 0) - (+q.dataset.sort || 0))
-    .forEach((n) => box.appendChild(n));
-}
-function bindAgents(scope = document) {
-  scope.querySelectorAll("#scene .agent").forEach((el) => {
-    if (el.dataset.bound) return;
-    el.dataset.bound = "1";
-    el.addEventListener("click", () => openAgent(el.dataset.agent));
-    el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAgent(el.dataset.agent); }
-    });
-  });
-}
-function replaceAgentNode(a, pose, seated, view, flip) {
-  const node = agentNode(a.id);
-  if (!node) return null;
-  const tmp = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  tmp.innerHTML = agentGroup(a, positions[a.id], pose, seated, view, flip);
-  const fresh = tmp.firstElementChild;
-  node.replaceWith(fresh);
-  agentNodes[a.id] = fresh;
-  bindAgents(fresh.parentNode || document);
-  return fresh;
-}
-function arriveAgent(a) {
-  const t = layout[a.id];
-  positions[a.id] = { a: t.a, b: t.b };
-  replaceAgentNode(a, t.pose, t.sitting, t.view, t.flip);
-  sortEntities(true);
-}
-function walkTick(now) {
-  const dt = Math.min(0.05, (now - walkLast) / 1000 || 0.016);
-  walkLast = now;
+function walkStep(dt) {
   let active = false;
   for (const a of agents) {
     const w = walks[a.id];
     if (!w) continue;
     active = true;
-    let move = w.speed * dt; // px de tela por segundo
+    let move = w.speed * dt; // px do mundo por segundo
     const pos = positions[a.id];
     while (move > 0 && w.seg < w.pts.length - 1) {
       const next = w.pts[w.seg + 1];
@@ -1130,46 +838,292 @@ function walkTick(now) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y;
       const d = Math.hypot(dx, dy);
       if (d < 2.5) { w.seg++; continue; }
-      if (Math.abs(dx) > 2) facing[a.id] = dx > 0 ? 1 : -1;
-      w.view = dy < -1 ? "back" : "front";
+      const da = next.a - pos.a, db = next.b - pos.b;
+      w.dir = Math.abs(da) >= Math.abs(db) ? (da > 0 ? "SE" : "NO") : (db > 0 ? "SO" : "NE");
       const step = Math.min(move, d);
       const f = step / d;
-      pos.a += (next.a - pos.a) * f;
-      pos.b += (next.b - pos.b) * f;
+      pos.a += da * f;
+      pos.b += db * f;
+      w.traveled += step;
       move -= step;
       if (step >= d - 0.01) w.seg++;
     }
-    let node = agentNode(a.id);
-    if (node && w.seg < w.pts.length - 1 && node.dataset.view !== w.view) {
-      node = replaceAgentNode(a, "andando", false, w.view, facing[a.id] || 1);
-    }
     if (w.seg >= w.pts.length - 1) {
       delete walks[a.id];
-      arriveAgent(a);
-    } else if (node) {
-      const p = iso(pos.a, pos.b);
-      node.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(1.14)`);
-      node.dataset.sort = depthOf(pos.a, pos.b).toFixed(2);
-      const flipEl = node.querySelector(".char-flip");
-      if (flipEl) flipEl.setAttribute("transform", `scale(${facing[a.id] || 1} 1)`);
+      const t = layout[a.id];
+      if (t) positions[a.id] = { a: t.a, b: t.b };
+      rebuildStaticEntities(); // cadeira costas/frente conforme sentou
     }
   }
-  if (active) { sortEntities(); updatePlates(); syncOfficeState(); }
-  if (Object.keys(walks).length) {
-    walkRaf = requestAnimationFrame(walkTick);
-  } else {
-    walkRaf = null;
-    updatePlates(); syncOfficeState();
-  }
-}
-function ensureWalkLoop() {
-  if (Object.keys(walks).length && !walkRaf) {
-    walkLast = performance.now();
-    walkRaf = requestAnimationFrame(walkTick);
-  }
+  return active;
 }
 
-/* ================= plaquinhas (camada de tela) ================= */
+/* ================= câmera + desenho ================= */
+let sceneBase = 1;
+const canvas = () => $("#scene-canvas");
+function cameraScale() { return sceneBase * zoom; }
+function worldToScreen(wx, wy) {
+  const stage = $("#stage"), k = cameraScale();
+  return { x: stage.clientWidth / 2 + panX + (wx - VW / 2) * k,
+           y: stage.clientHeight / 2 + panY + (wy - VH / 2) * k };
+}
+function screenToWorld(sx, sy) {
+  const stage = $("#stage"), k = cameraScale();
+  return { x: VW / 2 + (sx - stage.clientWidth / 2 - panX) / k,
+           y: VH / 2 + (sy - stage.clientHeight / 2 - panY) / k };
+}
+function clampPan() {
+  const stage = $("#stage");
+  if (!stage.clientWidth) return;
+  const k = cameraScale(), margin = 110;
+  const maxX = Math.max(0, stage.clientWidth / 2 + VW * k / 2 - margin);
+  const maxY = Math.max(0, stage.clientHeight / 2 + VH * k / 2 - margin);
+  panX = Math.max(-maxX, Math.min(maxX, panX));
+  panY = Math.max(-maxY, Math.min(maxY, panY));
+}
+/* Enquadramento inicial pelo conteúdo (FOCUS), não pelo losango
+   inteiro do piso, dentro da área livre do layout (contadores no
+   topo, salas/agentes à esquerda, atividade embaixo): a escala
+   preenche a altura útil e pode cortar uma fração das laterais —
+   no desktop só as pontas vazias do losango (fração visível mínima
+   0,90); no celular em retrato foca ~40% da largura para
+   personagem/baia ficarem legíveis (arrastar e afastar o zoom
+   revelam o andar inteiro). Tablet em retrato: 0,62. */
+function sceneInsets() {
+  const stage = $("#stage");
+  const w = stage.clientWidth;
+  const feedCollapsed = stage.classList.contains("feed-collapsed");
+  if (w <= 480) return { left: 0, top: 92, right: 0, bottom: feedCollapsed ? 76 : 104 };
+  if (w <= 900) return { left: 0, top: 54, right: 0, bottom: feedCollapsed ? 48 : 96 };
+  const sidebarOpen = !stage.classList.contains("sidebar-closed");
+  return { left: sidebarOpen ? 256 : 8, top: 54, right: 8,
+           bottom: feedCollapsed ? 52 : 100 };
+}
+let viewCx = null, viewCy = null;
+function minVisibleFraction() {
+  const stage = $("#stage");
+  if (isMobileViewport()) return 0.395;
+  if (stage.clientWidth <= 900 && stage.clientHeight > stage.clientWidth) return 0.62;
+  return 0.90;
+}
+function fitPan() {
+  const stage = $("#stage");
+  // celular: foco enviesado p/ oeste p/ o bloqueado/coordenação entrarem
+  const cx = FOCUS.cx - (isMobileViewport() ? 185 : 0);
+  return {
+    x: (VW / 2 - cx) * sceneBase + (viewCx - stage.clientWidth / 2),
+    y: (VH / 2 - FOCUS.cy) * sceneBase + (viewCy - stage.clientHeight / 2) +
+       (isMobileViewport() ? -10 : 0),
+  };
+}
+function fitScene(resetZoom = true) {
+  const stage = $("#stage");
+  if (!stage.clientWidth) return;
+  const ins = sceneInsets();
+  const availW = Math.max(200, stage.clientWidth - ins.left - ins.right);
+  const availH = Math.max(200, stage.clientHeight - ins.top - ins.bottom);
+  const nextCx = ins.left + availW / 2;
+  const nextCy = ins.top + availH / 2;
+  if (!resetZoom && viewCx !== null) {
+    panX += nextCx - viewCx;   // mantém a cena ancorada na área livre
+    panY += nextCy - viewCy;
+  }
+  viewCx = nextCx; viewCy = nextCy;
+  sceneBase = Math.min(availH / FOCUS.h,
+                       availW / (FOCUS.w * minVisibleFraction()));
+  if (resetZoom) {
+    zoom = 1;
+    const p = fitPan(); panX = p.x; panY = p.y;
+  }
+  clampPan();
+  uiSyncPending = true; // plaquinhas/estado sincronizam no próximo frame
+  requestDraw();
+}
+function zoomAt(clientX, clientY, newZoom) {
+  const stage = $("#stage");
+  const rect = stage.getBoundingClientRect();
+  const px = clientX - rect.left - rect.width / 2;
+  const py = clientY - rect.top - rect.height / 2;
+  const clamped = Math.max(0.38, Math.min(3.2, newZoom));
+  const ratio = clamped / zoom;
+  panX = px - (px - panX) * ratio;
+  panY = py - (py - panY) * ratio;
+  zoom = clamped;
+  fitScene(false);
+}
+function zoomCenter(factor) {
+  const rect = $("#stage").getBoundingClientRect();
+  zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom * factor);
+}
+function resizeCanvas() {
+  const stage = $("#stage"), cv = canvas();
+  if (!stage.clientWidth) return;
+  // celular: teto 1,5 (pixel-art continua nítida e o repaint cai ~44%)
+  const dpr = Math.min(stage.clientWidth <= 480 ? 1.5 : 2, window.devicePixelRatio || 1);
+  cv.width = Math.round(stage.clientWidth * dpr);
+  cv.height = Math.round(stage.clientHeight * dpr);
+  cv.dataset.dpr = String(dpr);
+}
+const ZONE_LABELS = [
+  { text: "COORDENAÇÃO", a: 2.3, b: 9.0, dy: -108, color: "#e0a83c" },
+  { text: "REUNIÃO", a: 15.2, b: 3.55, dy: -192, color: "#4fb3bf" },
+  { text: "CAFÉ", a: 17.15, b: 9.05, dy: -168, color: "#57c46a" },
+];
+function drawScene(now) {
+  const stage = $("#stage"), cv = canvas();
+  if (!stage.clientWidth || !cv.width) return;
+  const ctx = cv.getContext("2d");
+  const dpr = parseFloat(cv.dataset.dpr || "1");
+  const k = cameraScale();
+  drawnSprites = 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false;
+  const origin = worldToScreen(0, 0);
+  ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * origin.x, dpr * origin.y);
+  // recorte ao retângulo visível do mundo (celular mostra ~40% da largura)
+  const v0 = screenToWorld(-280, -280);
+  const v1 = screenToWorld(stage.clientWidth + 280, stage.clientHeight + 280);
+  if (floorLayer) {
+    const sx = Math.max(0, Math.floor(v0.x)), sy = Math.max(0, Math.floor(v0.y));
+    const sw = Math.min(VW - sx, Math.ceil(v1.x) - sx);
+    const sh = Math.min(VH - sy, Math.ceil(v1.y) - sy);
+    if (sw > 0 && sh > 0) { ctx.drawImage(floorLayer, sx, sy, sw, sh, sx, sy, sw, sh); drawnSprites++; }
+  }
+  for (const e of buildEntities()) {
+    if (e.cx !== undefined && (e.cx < v0.x || e.cx > v1.x || e.cy < v0.y || e.cy > v1.y)) continue;
+    e.draw(ctx);
+  }
+  // aguardando aprovação: mão levantada (overlay UI original, acenando)
+  for (const a of agents) {
+    if (a.status !== "aguardando" || walks[a.id]) continue;
+    const pos = positions[a.id] || layout[a.id];
+    if (!pos) continue;
+    const p = iso(pos.a, pos.b);
+    const seed = [...a.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+    const sway = reducedMotion() ? 0 : Math.sin(now / 260 + seed) * 3;
+    // braço levantado em proporção humana (v7): cotovelo dobrado, mão logo
+    // acima da cabeça — antes o braço era enorme e a mão, uma bola
+    const hand = { x: p.x + 37 + sway, y: p.y - 141 };
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = a.color || "#5d7d9c";           // manga (braço)
+    ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.moveTo(p.x + 18, p.y - 100); ctx.lineTo(p.x + 32, p.y - 121); ctx.stroke();
+    ctx.strokeStyle = a.skin || "#e0ac69";            // antebraço
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(p.x + 32, p.y - 121); ctx.lineTo(hand.x, hand.y + 5); ctx.stroke();
+    ctx.fillStyle = a.skin || "#e0ac69";              // mão
+    ctx.strokeStyle = "#1d2733"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hand.x, hand.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 2.5;                              // dedos
+    for (const dx of [-4.5, 0, 4.5]) {
+      ctx.beginPath();
+      ctx.moveTo(hand.x + dx, hand.y - 5);
+      ctx.lineTo(hand.x + dx * 1.2, hand.y - 11);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // alerta de bloqueado flutuando sobre a cabeça (sprite ou UI)
+  for (const a of agents) {
+    if (a.status !== "bloqueado" || walks[a.id]) continue;
+    const pos = positions[a.id] || layout[a.id];
+    if (!pos) continue;
+    const p = iso(pos.a, pos.b);
+    const pulse = reducedMotion() ? 1 : 0.92 + 0.1 * Math.sin(now / 280);
+    const spr = furnitureSprite("extras/alerta-bloqueado");
+    if (!drawSprite(ctx, spr, p.x + 44, p.y - 151, pulse * CHAR_SCALE)) {
+      ctx.save();
+      ctx.fillStyle = "#e05a4e";
+      ctx.strokeStyle = "#1d2733";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(p.x + 44, p.y - 151, 17 * pulse, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "800 20px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("!", p.x + 44, p.y - 150);
+      ctx.restore();
+    }
+  }
+  // rótulos de zona em espaço de tela (UI legível em qualquer zoom)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = "700 11.5px ui-monospace, Menlo, Consolas, monospace";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const z of isMobileViewport() ? [] : ZONE_LABELS) {
+    const wp = iso(z.a, z.b);
+    const sp = worldToScreen(wp.x, wp.y + z.dy);
+    if (sp.x < -80 || sp.y < 0 || sp.x > stage.clientWidth + 80 || sp.y > stage.clientHeight) continue;
+    const w = ctx.measureText(z.text).width + 30;
+    ctx.fillStyle = "rgba(13,22,30,.92)";
+    ctx.strokeStyle = "rgba(127,196,173,.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(sp.x - w / 2, sp.y - 11, w, 22, 11);
+    else ctx.rect(sp.x - w / 2, sp.y - 11, w, 22);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = z.color;
+    ctx.beginPath(); ctx.arc(sp.x - w / 2 + 12, sp.y, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e6f0ec";
+    ctx.fillText(z.text, sp.x + 7, sp.y + 0.5);
+  }
+  const c = counts();
+  cv.setAttribute("aria-label",
+    `Escritório isométrico de andar aberto: ${c.total} agentes, ${c.trabalhando} trabalhando, ` +
+    `${c.aguardando} aguardando revisão, ${c.bloqueado} bloqueados, ${c.concluido} concluídos e ${c.livre} livres`);
+}
+/* rAF só quando necessário: caminhada, pulso do alerta ou redesenho pedido;
+   pausa com a aba oculta */
+let rafId = null, lastFrameAt = 0, lastDrawAt = 0, drawRequested = false;
+let uiSyncPending = false;
+function needsAnimation() {
+  if (Object.keys(walks).length) return true;
+  return !reducedMotion() && agents.some((a) =>
+    (a.status === "bloqueado" || a.status === "aguardando") && !walks[a.id]);
+}
+function requestDraw() {
+  drawRequested = true;
+  ensureLoop();
+}
+function ensureLoop() {
+  if (rafId !== null || document.hidden) return;
+  lastFrameAt = performance.now();
+  rafId = requestAnimationFrame(frameTick);
+}
+function frameTick(now) {
+  rafId = null;
+  if (document.hidden) return;
+  const dt = Math.min(0.05, Math.max(0, (now - lastFrameAt) / 1000));
+  lastFrameAt = now;
+  const walking = Object.keys(walks).length > 0;
+  if (walking) walkStep(dt || 0.016);
+  /* só pulso do alerta: redesenha a ~30fps, não a cada rAF */
+  const pulseOnly = !walking && !drawRequested && needsAnimation();
+  if (walking || drawRequested || (pulseOnly && now - lastDrawAt >= 33)) {
+    drawScene(now);
+    lastDrawAt = now;
+    drawRequested = false;
+    if (walking || uiSyncPending) { updatePlates(); syncOfficeState(); uiSyncPending = false; }
+  }
+  if (walking || needsAnimation()) {
+    rafId = requestAnimationFrame(frameTick);
+  } else {
+    updatePlates();
+    syncOfficeState();
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+  } else {
+    requestDraw();
+  }
+});
+
+/* ================= plaquinhas (camada DOM leve) ================= */
 function buildPlates() {
   const box = $("#plates");
   box.innerHTML = "";
@@ -1184,14 +1138,13 @@ function buildPlates() {
     plateNodes[a.id] = el;
   }
 }
+const plateSizes = {};
 function refreshPlateContent() {
   for (const a of agents) {
     const el = plateNodes[a.id];
     if (!el) continue;
     const st = STATUSES[a.status];
     if (isMobileViewport()) {
-      /* plaquinha de uma linha: ponto colorido + nome curto; nome
-         completo e status seguem em texto (sr-only) no data-plate-for */
       el.innerHTML = `<span class="p-dot" style="background:${st.color}"></span>` +
         `<span class="p-name">${esc(SHORT_MOBILE[a.id] || SHORT[a.id] || a.name)}</span>` +
         `<span class="p-status sr-only">${esc(SHORT[a.id] || a.name)} — ${esc(st.short)}</span>`;
@@ -1203,127 +1156,144 @@ function refreshPlateContent() {
     }
     el.style.borderColor = a.status === "livre" ? "#3a4656" : st.color;
     el.classList.toggle("blocked", a.status === "bloqueado");
+    el.classList.toggle("waiting", a.status === "aguardando");
     el.classList.toggle("selected", a.id === selectedId);
     el.setAttribute("aria-label", `${a.name} — ${st.label}`);
     el.title = `${a.name} — ${st.label}`;
   }
+  for (const a of agents) {
+    const el = plateNodes[a.id];
+    if (el) plateSizes[a.id] = { w: el.offsetWidth || 96, h: el.offsetHeight || 38 };
+  }
 }
-let sceneBase = 1, fitRaf = null;
+function headWorldPoint(a) {
+  const t = layout[a.id];
+  const pos = positions[a.id] || t;
+  if (!pos) return null;
+  if (!walks[a.id] && t && t.pose === "sentado" && POSTS[a.id]) {
+    const post = POSTS[a.id], s = postScale(post), tl = baiaTopLeft(post);
+    return { x: tl.x + 159 * s, y: tl.y + 80 * s, depth: depthOf(pos.a, pos.b) };
+  }
+  const p = iso(pos.a, pos.b);
+  return { x: p.x, y: p.y - 116 * CHAR_SCALE, depth: depthOf(pos.a, pos.b) };
+}
+/* Anti-sobreposição com associação garantida: a plaquinha nunca se
+   afasta mais de ~34px da âncora sobre a cabeça do dono. Entre os
+   deslocamentos candidatos (todos dentro do teto) vence o de menor
+   sobreposição com as já colocadas; em aglomerado denso (café) pode
+   restar uma sobreposição parcial — preferível a descolar do dono.
+   Histerese (custo p/ longe do deslocamento anterior) evita tremida
+   durante a caminhada. */
+const PLATE_MAX_SHIFT = 34;
+const PLATE_CANDIDATES = [
+  [0, 0], [0, -12], [-14, -6], [14, -6], [-20, 4], [20, 4], [0, -24],
+  [-14, -18], [14, -18], [-26, -10], [26, -10], [-10, 10], [10, 10],
+  [0, 14], [-24, 12], [24, 12], [-28, 0], [28, 0], [0, -28],
+  [-19, -19], [19, -19], [-8, -20], [8, -20], [-18, 16], [18, 16],
+  [-26, 10], [26, 10], [-12, -24], [12, -24], [-24, -14], [24, -14],
+  [-24, 14], [24, 14], [-6, -27], [6, -27], [-27, 6], [27, 6],
+  [-27, -6], [27, -6],
+].map(([dx, dy]) => ({ dx: dx * 1.21, dy: dy * 1.21, mag: Math.hypot(dx, dy) * 1.21 }));
+const plateOffsets = {};
 function updatePlates() {
   const stage = $("#stage");
   if (!stage.clientWidth) return;
-  const k = sceneBase * zoom;
   const mobile = isMobileViewport();
-  const cx = stage.clientWidth / 2 + panX, cy = stage.clientHeight / 2 + panY;
+  const W = stage.clientWidth, H = stage.clientHeight;
   const items = [];
   for (const a of agents) {
     const el = plateNodes[a.id];
-    const t = layout[a.id];
-    if (!el || !t) continue;
-    const pos = positions[a.id] || t;
-    const p = iso(pos.a, pos.b);
-    const sitting = !walks[a.id] && t.sitting;
-    const headY = p.y - (sitting ? 70 : 77);
+    const head = headWorldPoint(a);
+    if (!el || !head) continue;
+    const sp = worldToScreen(head.x, head.y);
     items.push({
-      el, depth: depthOf(pos.a, pos.b),
-      x: cx + (p.x - VW / 2) * k,
-      y: cy + (headY - VH / 2) * k - (mobile ? 2 : 5),
-      w: el.offsetWidth || 84, h: el.offsetHeight || 32, raise: 0,
+      id: a.id, el, depth: head.depth, x: sp.x, y: sp.y - (mobile ? 2 : 5),
+      w: (plateSizes[a.id] || {}).w || el.offsetWidth || 96,
+      h: (plateSizes[a.id] || {}).h || el.offsetHeight || 38,
+      prio: a.id === selectedId ? 0 : a.status === "bloqueado" ? 1
+          : a.status === "aguardando" ? 2 : 3,
     });
   }
-  /* anti-colisão: no desktop quem está atrás sobe em degraus; no
-     celular quem está na frente fica grudado no personagem e só as
-     plaquinhas de trás sobem, em degraus da altura da plaquinha */
-  const maxRaise = mobile ? 6 : (k < 0.45 ? 9 : 6);
-  const step = mobile ? 18 : (k < 0.45 ? 16 : 15);
-  items.sort((p, q) => mobile ? q.depth - p.depth : p.depth - q.depth);
+  // quem precisa de atenção (e quem está na frente) fica com a âncora
+  items.sort((p, q) => p.prio - q.prio || q.depth - p.depth);
   const placed = [];
-  for (const it of items) {
-    const rect = () => ({ l: it.x - it.w / 2, r: it.x + it.w / 2,
-                          t: it.y - it.raise - it.h, b: it.y - it.raise });
-    for (let tries = 0; tries < maxRaise; tries++) {
-      const r = rect();
-      const hit = placed.some((q) => r.l < q.r - 4 && r.r > q.l + 4 && r.t < q.b - 2 && r.b > q.t + 2);
-      if (!hit) break;
-      it.raise += step;
-      if (tries >= 4) it.x += (placed.length % 2 ? -1 : 1) * (mobile ? 16 : 30);
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    const offscreen = it.x < -6 || it.x > W + 6 || it.y < -24 || it.y > H + 36;
+    it.el.style.visibility = offscreen ? "hidden" : "";
+    if (offscreen) continue;
+    const prev = plateOffsets[it.id] || { dx: 0, dy: 0 };
+    let best = PLATE_CANDIDATES[0], bestScore = Infinity;
+    for (const c of PLATE_CANDIDATES) {
+      const l = it.x + c.dx - it.w / 2, r = it.x + c.dx + it.w / 2;
+      const t = it.y + c.dy - it.h, b = it.y + c.dy;
+      let overlap = 0;
+      for (const q of placed) {
+        const ox = Math.min(r, q.r + 2) - Math.max(l, q.l - 2);
+        const oy = Math.min(b, q.b + 1) - Math.max(t, q.t - 1);
+        if (ox > 0 && oy > 0) overlap += ox * oy;
+      }
+      // reserva espaço p/ as âncoras ainda não colocadas (não rouba o lugar delas)
+      let future = 0;
+      for (let j = idx + 1; j < items.length; j++) {
+        const q = items[j];
+        const ox = Math.min(r, q.x + q.w / 2) - Math.max(l, q.x - q.w / 2);
+        const oy = Math.min(b, q.y) - Math.max(t, q.y - q.h);
+        if (ox > 0 && oy > 0) future += ox * oy;
+      }
+      const score = overlap * 3 + future * 1.1 + c.mag * 1.2 +
+        Math.hypot(c.dx - prev.dx, c.dy - prev.dy) * 0.8 + (c.dy > 8 ? 4 : 0);
+      if (score < bestScore) { bestScore = score; best = c; }
     }
-    placed.push(rect());
-  }
-  for (const it of items) {
-    const x = Math.max(it.w / 2 + 3, Math.min(stage.clientWidth - it.w / 2 - 3, it.x));
-    const y = Math.max(it.h + 3, it.y - it.raise);
+    plateOffsets[it.id] = { dx: best.dx, dy: best.dy };
+    // prender à tela sem passar do teto de deslocamento da âncora
+    // (perto da borda o teto sobe um pouco p/ a plaquinha não cortar)
+    const maxShift = (it.x < it.w / 2 + 10 || it.x > W - it.w / 2 - 10)
+      ? 54 : PLATE_MAX_SHIFT;
+    let x = Math.max(it.w / 2 + 3, Math.min(W - it.w / 2 - 3, it.x + best.dx));
+    x = Math.max(it.x - maxShift, Math.min(it.x + maxShift, x));
+    let y = Math.max(it.h + 3, Math.min(H - 3, it.y + best.dy));
+    y = Math.max(it.y - maxShift, Math.min(it.y + maxShift, y));
+    const shift = Math.hypot(x - it.x, y - it.y);
+    if (shift > maxShift) {
+      x = it.x + (x - it.x) * maxShift / shift;
+      y = it.y + (y - it.y) * maxShift / shift;
+    }
+    placed.push({ l: x - it.w / 2, r: x + it.w / 2, t: y - it.h, b: y });
+    it.el.dataset.dx = String(Math.round(x - it.x));
+    it.el.dataset.dy = String(Math.round(y - it.y));
     it.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     it.el.style.zIndex = String(20 + Math.round(it.depth * 2));
   }
 }
-
-/* ================= câmera: arrastar, zoom, enquadrar ================= */
-function clampPan() {
-  const stage = $("#stage");
-  if (!stage.clientWidth) return;
-  const k = sceneBase * zoom, margin = 140;
-  const maxX = Math.max(0, stage.clientWidth / 2 + VW * k / 2 - margin);
-  const maxY = Math.max(0, stage.clientHeight / 2 + VH * k / 2 - margin);
-  panX = Math.max(-maxX, Math.min(maxX, panX));
-  panY = Math.max(-maxY, Math.min(maxY, panY));
-}
-/* centro vertical útil do celular: entre o diálogo recolhido (topo)
-   e o painel de controle compacto (rodapé), sem faixas vazias */
-function mobileFitPanY() {
-  const stage = $("#stage"), control = $("#control");
-  const topReserved = 54;
-  const bottomReserved = (control ? control.offsetHeight : 122) + 14;
-  const usefulCenter = (topReserved + stage.clientHeight - bottomReserved) / 2;
-  return usefulCenter - stage.clientHeight / 2;
-}
-function fitScene(resetZoom = true) {
-  const stage = $("#stage"), scene = $("#scene");
-  if (!stage.clientWidth) return;
-  const mobile = isMobileViewport();
-  if (resetZoom) { zoom = 1; panX = 0; panY = mobile ? mobileFitPanY() : 0; }
-  if (mobile) {
-    /* viewBox recortado (1448x832): andar inteiro na largura útil,
-       sem cortar laterais; zoom/pinça seguem livres depois disso */
-    const control = $("#control");
-    if (control) document.documentElement.style
-      .setProperty("--mobile-control-h", `${control.offsetHeight}px`);
-    sceneBase = Math.min((stage.clientWidth - 4) / 1448, stage.clientHeight / 832);
-  } else {
-    // andar inteiro enquadrado, sem cortar laterais (desktop/tablet)
-    sceneBase = Math.min(stage.clientWidth / VW, stage.clientHeight / VH) * 0.995;
-  }
-  clampPan();
-  if (!fitRaf) {
-    fitRaf = requestAnimationFrame(() => {
-      fitRaf = null;
-      scene.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${sceneBase * zoom})`;
-      updatePlates();
-      syncOfficeState();
-    });
-  }
-}
-function zoomAt(clientX, clientY, newZoom) {
-  const stage = $("#stage");
-  const rect = stage.getBoundingClientRect();
-  const px = clientX - rect.left - rect.width / 2;
-  const py = clientY - rect.top - rect.height / 2;
-  const clamped = Math.max(0.55, Math.min(3.2, newZoom));
-  const ratio = clamped / zoom;
-  panX = px - (px - panX) * ratio;
-  panY = py - (py - panY) * ratio;
-  zoom = clamped;
-  fitScene(false);
-}
-function zoomCenter(factor) {
+/* ================= interação com a cena ================= */
+function agentAtClient(clientX, clientY) {
   const rect = $("#stage").getBoundingClientRect();
-  zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom * factor);
+  const w = screenToWorld(clientX - rect.left, clientY - rect.top);
+  let best = null;
+  for (const a of agents) {
+    const t = layout[a.id];
+    const pos = positions[a.id] || t;
+    if (!pos) continue;
+    let hit = false, depth = depthOf(pos.a, pos.b);
+    if (!walks[a.id] && t && t.pose === "sentado" && POSTS[a.id]) {
+      const post = POSTS[a.id], s = postScale(post), tl = baiaTopLeft(post);
+      hit = w.x >= tl.x + 100 * s && w.x <= tl.x + 220 * s &&
+            w.y >= tl.y + 70 * s && w.y <= tl.y + 205 * s;
+      depth += 3.55 * s;
+    } else {
+      const p = iso(pos.a, pos.b);
+      hit = Math.abs(w.x - p.x) <= 44 && w.y >= p.y - 146 && w.y <= p.y + 5;
+    }
+    if (hit && (!best || depth > best.depth)) best = { id: a.id, depth };
+  }
+  return best ? best.id : null;
 }
 let suppressClickUntil = 0;
 function bindStage() {
   const wrap = $("#scene-wrap");
   const stage = $("#stage");
-  const onHud = (e) => e.target.closest("#panel, #control, #zoom-group, #dialogue-reopen, #toast");
+  const onHud = (e) => e.target.closest("#panel, #topbar, #sidebar, #feedbar, #toast, .plate");
   const pointers = new Map();
   let drag = null, pinch = null;
   stage.addEventListener("pointerdown", (e) => {
@@ -1340,7 +1310,12 @@ function bindStage() {
     }
   });
   window.addEventListener("pointermove", (e) => {
-    if (!pointers.has(e.pointerId)) return;
+    if (!pointers.has(e.pointerId)) {
+      // cursor de mão sobre personagem (desktop, sem arrastar)
+      if (e.pointerType === "mouse" && !onHud(e))
+        wrap.style.cursor = agentAtClient(e.clientX, e.clientY) ? "pointer" : "";
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && pointers.size >= 2) {
       const [p1, p2] = [...pointers.values()];
@@ -1375,12 +1350,12 @@ function bindStage() {
   };
   window.addEventListener("pointerup", endPointer);
   window.addEventListener("pointercancel", endPointer);
-  document.addEventListener("click", (e) => {
-    if (Date.now() < suppressClickUntil && e.target.closest("#scene-wrap, #plates")) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
+  stage.addEventListener("click", (e) => {
+    if (onHud(e)) return;
+    if (Date.now() < suppressClickUntil) return;
+    const id = agentAtClient(e.clientX, e.clientY);
+    if (id) openAgent(id);
+  });
   stage.addEventListener("wheel", (e) => {
     if (onHud(e)) return;
     e.preventDefault();
@@ -1390,6 +1365,87 @@ function bindStage() {
     if (onHud(e)) return;
     zoomAt(e.clientX, e.clientY, zoom * (e.shiftKey ? 0.62 : 1.6));
   });
+}
+
+/* Entrega ao concluir: selo "Entregue" + confete discreto sobre o agente.
+   UI leve e passageira — não muda status, lugar nem caminhada. */
+function spawnDeliveryFx(a) {
+  const box = $("#fx");
+  if (!box) return;
+  deliveryFxCount++;
+  const head = headWorldPoint(a);
+  const sp = head ? worldToScreen(head.x, head.y) : { x: innerWidth / 2, y: innerHeight / 2 };
+  const wrap = document.createElement("div");
+  wrap.className = "fx-delivery";
+  wrap.style.left = `${sp.x.toFixed(1)}px`;
+  wrap.style.top = `${(sp.y - 14).toFixed(1)}px`;
+  const colors = [a.color || "#4fb3bf", "#4fb3bf", "#57c46a", "#e0a83c", "#eef2f5"];
+  let pieces = "";
+  if (!reducedMotion())
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + (i % 3) * 0.35;
+      const dist = 34 + (i % 4) * 13;
+      pieces += `<i style="background:${colors[i % colors.length]};` +
+        `--dx:${(Math.cos(ang) * dist).toFixed(0)}px;--dy:${(Math.sin(ang) * dist * 0.62 - 26).toFixed(0)}px;` +
+        `--rot:${(i * 67) % 320 - 160}deg;animation-delay:${(i % 5) * 24}ms"></i>`;
+    }
+  wrap.innerHTML = `${pieces}<span class="fx-badge">✓ Entregue</span>`;
+  while (box.children.length >= 4) box.firstChild.remove();
+  box.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 1750);
+  syncOfficeState();
+}
+
+/* ================= salas/agentes (esquerda) + atividade (embaixo) =================
+   Composição: salas bem definidas ao longo do corredor; cada agente
+   aparece na sala onde está agora (status define o lugar). */
+const ROOMS = [
+  { key: "coordenacao", label: "Coordenação", color: "#e0a83c" },
+  { key: "cubiculos", label: "Cubículos", color: "#7fb5ad" },
+  { key: "reuniao", label: "Reunião · Whiteboard", color: "#4fb3bf" },
+  { key: "cafe", label: "Café", color: "#57c46a" },
+];
+function roomOf(a) {
+  if (a.status === "aguardando") return "reuniao";
+  if (a.status === "livre" || a.status === "concluido") return "cafe";
+  return a.id === "orquestrador" ? "coordenacao" : "cubiculos";
+}
+function renderSidebar() {
+  const box = $("#side-rooms");
+  if (!box) return;
+  const q = ($("#side-filter")?.value || "").trim().toLowerCase();
+  const match = (a) => !q || [a.name, a.role, a.task, SHORT[a.id]]
+    .join(" ").toLowerCase().includes(q);
+  let html = "";
+  for (const room of ROOMS) {
+    const list = agents.filter((a) => roomOf(a) === room.key && match(a));
+    if (!list.length) continue;
+    html += `<div class="room"><div class="room-head"><i style="background:${room.color}"></i>` +
+      `${esc(room.label)}<b>${list.length}</b></div>`;
+    for (const a of list) {
+      const st = STATUSES[a.status];
+      const avatar = avatarDataUrl(a);
+      html += `<button class="side-agent${a.id === selectedId ? " selected" : ""}" data-agent="${a.id}">` +
+        (avatar ? `<img src="${avatar}" alt="">` : "") +
+        `<span class="grow"><b>${esc(SHORT[a.id] || a.name)}</b>` +
+        `<small>${esc(a.task || st.label)}</small></span>` +
+        `<span class="dot" style="background:${st.color}" title="${esc(st.label)}"></span></button>`;
+    }
+    html += `</div>`;
+  }
+  box.innerHTML = html || `<p class="side-empty">Nenhum agente encontrado para essa busca.</p>`;
+  box.querySelectorAll(".side-agent").forEach((row) =>
+    row.addEventListener("click", () => {
+      openAgent(row.dataset.agent);
+      if (window.innerWidth <= 900) $("#stage").classList.remove("sidebar-open");
+    }));
+}
+function renderFeed() {
+  const box = $("#feed-rows");
+  if (!box) return;
+  const rows = moves.slice(0, 3).map((m) =>
+    `<div class="feed-row"><time>${fmtTime(m.at)}</time><span>${esc(m.text)}</span></div>`).join("");
+  box.innerHTML = rows || `<div class="feed-row"><span>Nenhum registro ainda.</span></div>`;
 }
 
 /* ================= interface: diálogo + painel de controle ================= */
@@ -1404,15 +1460,15 @@ function syncOfficeState() {
                target: layout[a.id] ? { a: layout[a.id].a, b: layout[a.id].b } : null };
     }),
     counts: counts(),
-    camera: { zoom, panX, panY, scale: sceneBase * zoom },
+    camera: { zoom, panX, panY, scale: cameraScale() },
     zoom, panX, panY,
+    atlasMode, sprites: SPRITES.size, drawnSprites, daypart, deliveries: deliveryFxCount,
   };
 }
 function render() {
   layout = computeLayout();
   startWalks();
-  $("#scene").innerHTML = sceneSVG();
-  for (const k of Object.keys(agentNodes)) delete agentNodes[k];
+  rebuildStaticEntities();
   refreshPlateContent();
   const c = counts();
   $("#cp-total").textContent = c.total;
@@ -1426,15 +1482,45 @@ function render() {
   else if (c.aguardando > 0) { estado.textContent = "Atenção"; estado.style.color = "#e0a83c"; }
   else { estado.textContent = "Operativo"; estado.style.color = "#57c46a"; }
   $("#pill-moves").textContent = moves.length;
-  bindAgents();
-  fitScene(false);
-  ensureWalkLoop();
+  renderSidebar();
+  renderFeed();
+  requestDraw();
+  updatePlates();
   if (panelMode === "default" && !$("#panel").classList.contains("hidden")) openDefault(true);
   syncOfficeState();
 }
+/* Dia/noite pelo relógio local: véu de luz sutil sobre a cena (overlay
+   estático, sem custo por frame). ?hora=14 força um horário p/ prévia. */
+const DAY_STOPS = [ // [hora, r, g, b, alfa do véu]
+  [0, 10, 16, 44, 0.20], [5, 10, 16, 44, 0.20], [7, 255, 166, 88, 0.11],
+  [9, 255, 216, 150, 0.035], [16.5, 255, 216, 150, 0.03],
+  [18.5, 255, 128, 64, 0.13], [20, 10, 16, 44, 0.20], [24, 10, 16, 44, 0.20],
+];
+function applyDayNight() {
+  const forced = parseFloat(new URLSearchParams(location.search).get("hora"));
+  const d = new Date();
+  const h = Number.isFinite(forced) ? Math.max(0, Math.min(24, forced))
+    : d.getHours() + d.getMinutes() / 60;
+  let a = DAY_STOPS[0], b = DAY_STOPS[DAY_STOPS.length - 1];
+  for (let i = 0; i < DAY_STOPS.length - 1; i++)
+    if (h >= DAY_STOPS[i][0] && h <= DAY_STOPS[i + 1][0]) { a = DAY_STOPS[i]; b = DAY_STOPS[i + 1]; break; }
+  const t = b[0] > a[0] ? (h - a[0]) / (b[0] - a[0]) : 0;
+  const mixv = (i) => a[i] + (b[i] - a[i]) * t;
+  const [r, g, bl, al] = [mixv(1), mixv(2), mixv(3), mixv(4)];
+  daypart = h >= 6 && h < 8 ? "amanhecer" : h >= 8 && h < 17 ? "dia"
+    : h >= 17 && h < 19.5 ? "entardecer" : "noite";
+  const el = $("#daynight");
+  if (el) el.style.background =
+    `radial-gradient(880px 520px at 84% -12%, rgba(${r|0},${g|0},${bl|0},${(al * 0.75).toFixed(3)}), transparent 62%),` +
+    `linear-gradient(rgba(${r|0},${g|0},${bl|0},${al.toFixed(3)}), rgba(${r|0},${g|0},${bl|0},${(al * 0.72).toFixed(3)}))`;
+  document.documentElement.dataset.daypart = daypart;
+  return daypart;
+}
 function tickClock() {
   const d = new Date();
-  $("#pill-clock").textContent =
+  const part = applyDayNight();
+  const icon = part === "noite" ? "☾" : part === "dia" ? "☀" : "◐";
+  $("#pill-clock").textContent = `${icon} ` +
     String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 }
 function openPanel(title, html, mode, color = "#7fb5ad") {
@@ -1451,10 +1537,8 @@ function openPanel(title, html, mode, color = "#7fb5ad") {
     </div>
     <div class="dlg-body">${html}</div>`;
   p.classList.remove("hidden", "minimized");
-  $("#dialogue-reopen").classList.add("hidden");
   $("#panel-close").addEventListener("click", closePanel);
   $("#panel-min").addEventListener("click", () => p.classList.toggle("minimized"));
-  /* celular: tocar no cabeçalho recolhe/expande a caixa de diálogo */
   p.querySelector(".dlg-title").addEventListener("click", (e) => {
     if (!isMobileViewport() || e.target.closest("button")) return;
     p.classList.toggle("minimized");
@@ -1464,12 +1548,24 @@ function openPanel(title, html, mode, color = "#7fb5ad") {
 }
 function closePanel() {
   $("#panel").classList.add("hidden");
-  $("#dialogue-reopen").classList.remove("hidden");
   selectedId = null;
   refreshPlateContent();
+  requestDraw();
 }
 function sayLine(name, color, text, old = false) {
   return `<p class="say${old ? " old" : ""}"><b style="color:${color}">${esc(name)}:</b> ${esc(text)}</p>`;
+}
+/* Linha do tempo a partir dos registros reais (moves): só o que de fato
+   aconteceu neste navegador — nada de uso/custo inventado. */
+const fmtTime = (at) => new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const sameDay = (at, ref) => { const d = new Date(at);
+  return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate(); };
+function feedHtml(limit) {
+  const today = moves.filter((m) => sameDay(m.at, new Date()));
+  const rows = today.slice(0, limit).map((m) =>
+    `<div class="feed-row"><time>${fmtTime(m.at)}</time><span>${esc(m.text)}</span></div>`).join("");
+  return `<h3>Atividade de hoje</h3>` + (rows ||
+    `<p class="empty-note">Nenhum registro hoje ainda. Mudanças de status e tarefas despachadas aparecem aqui.</p>`);
 }
 function openDefault(keepMinimized = false) {
   const wasMin = keepMinimized && $("#panel").classList.contains("minimized");
@@ -1486,24 +1582,44 @@ function openDefault(keepMinimized = false) {
   if (!lines)
     lines = sayLine("Orquestrador", STATUSES.trabalhando.color,
       `${c.trabalhando} trabalhando, ${c.concluido} concluídos e ${c.livre} livres. Nenhum bloqueio no andar.`);
-  const last = moves[0];
-  if (last) lines += sayLine("Registro", "#9fb2c4", last.text, true);
   openPanel("Equipe — agora", `
     ${lines}
+    ${feedHtml(6)}
     <div class="dlg-inputbar"><span class="caret"></span><span>despachar tarefa…</span><span class="play">▶</span></div>
   `, "default");
   if (wasMin) $("#panel").classList.add("minimized");
+}
+const avatarCache = new Map();
+function avatarDataUrl(a) {
+  if (avatarCache.has(a.id)) return avatarCache.get(a.id);
+  const spr = agentSprite(a.id, "pe-SE") || agentSprite(a.id, "sentado");
+  let url = null;
+  if (spr) {
+    const cv = document.createElement("canvas");
+    cv.width = 72; cv.height = 88;
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    const scale = Math.min(68 / spr.w, 84 / spr.h);
+    const dw = spr.w * scale, dh = spr.h * scale;
+    ctx.drawImage(spr.img, spr.x, spr.y, spr.w, spr.h, (72 - dw) / 2, 88 - dh, dw, dh);
+    url = cv.toDataURL();
+  }
+  avatarCache.set(a.id, url);
+  return url;
 }
 function openAgent(id) {
   const a = agents.find((x) => x.id === id);
   if (!a) return;
   selectedId = id;
   refreshPlateContent();
+  requestDraw();
   const st = STATUSES[a.status];
+  const avatar = avatarDataUrl(a);
   openPanel(SHORT[a.id] || a.name, `
     <div class="agent-head">
       <div class="agent-avatar">
-        <svg viewBox="-30 -76 60 80" width="54" height="70" aria-hidden="true">${character(a, a.status === "livre" ? "cafe" : a.status === "concluido" ? "concluido" : a.status, false)}</svg>
+        ${avatar ? `<img src="${avatar}" alt="" width="54" height="66">`
+                 : `<span style="font-size:26px;font-weight:800;color:${mix(a.color, "#ffffff", 0.25)}">${esc((SHORT[a.id] || a.name).slice(0, 1))}</span>`}
       </div>
       <div>
         <h2>${esc(a.name)}</h2>
@@ -1551,7 +1667,7 @@ function openAgent(id) {
 }
 function openDispatch() {
   openPanel("Despachar tarefa", `
-    <p>Escolha o agente e escreva a tarefa. Ele caminha até a própria mesa e fica marcado como trabalhando.</p>
+    <p>Escolha o agente e escreva a tarefa. Ele caminha até a própria baia e fica marcado como trabalhando.</p>
     <label for="dispatch-agent">Agente</label>
     <select id="dispatch-agent">
       ${agents.map((a) => `<option value="${a.id}">${esc(a.name)} — ${STATUSES[a.status].label}</option>`).join("")}
@@ -1587,26 +1703,34 @@ function openTeam() {
     row.addEventListener("click", () => openAgent(row.dataset.agent)));
 }
 function openMoves() {
+  const now = new Date(), yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  const labelOf = (at) => sameDay(at, now) ? "Hoje" : sameDay(at, yesterday) ? "Ontem"
+    : new Date(at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  let body = "", lastLabel = null;
+  for (const m of moves.slice(0, 40)) {
+    const label = labelOf(m.at);
+    if (label !== lastLabel) { body += `<h3>${label}</h3>`; lastLabel = label; }
+    body += `<div class="feed-row"><time>${fmtTime(m.at)}</time><span>${esc(m.text)}</span></div>`;
+  }
   openPanel("Movimento do escritório", `
-    <p>Registro local das mudanças de status e tarefas despachadas neste navegador.</p>
-    <h3>${moves.length} registro${moves.length === 1 ? "" : "s"}</h3>
-    ${moves.length ? moves.map((m) => `
-      <div class="move-row"><time>${new Date(m.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
-      <span>${esc(m.text)}</span></div>`).join("")
-      : `<p class="empty-note">Nenhum movimento ainda.</p>`}
+    <p>Linha do tempo local das mudanças de status e tarefas despachadas neste navegador.</p>
+    ${body || `<p class="empty-note">Nenhum movimento ainda.</p>`}
+    ${moves.length > 40 ? `<p class="empty-note" style="margin-top:8px">Mostrando os 40 registros mais recentes de ${moves.length}.</p>` : ""}
   `, "moves");
 }
 function openHelp() {
   openPanel("Como funciona", `
-    <p>Um andar aberto só: trabalhando na <b>própria mesa</b> do cubículo,
-    aguardando revisão junto ao <b>whiteboard</b>, bloqueado perto da
-    <b>coordenação</b> e livre ou concluído no <b>canto café</b>. Ao mudar
-    de status, o agente caminha pelo corredor até o novo lugar.</p>
+    <p>Um andar aberto só: trabalhando <b>sentado na própria baia</b>,
+    aguardando revisão na <b>reunião / whiteboard</b>, bloqueado <b>em
+    alerta na própria baia</b> e livre ou concluído no <b>canto café</b>.
+    O Orquestrador coordena da sala de coordenação. Ao mudar de status,
+    o agente caminha pelo corredor central até o novo lugar.</p>
     <h3>Interações</h3>
     <p>• Toque num personagem ou na plaquinha para ver a tarefa, mudar o status ou despachar trabalho.<br>
     • <b>Despachar</b> manda uma tarefa para qualquer agente.<br>
-    • <b>Liberar mesas</b> deixa todo mundo livre no café.<br>
-    • Arraste o fundo para mover o mapa; roda do mouse ou pinça amplia onde você aponta; o botão ⌖ reenquadra o andar inteiro.</p>
+    • <b>Liberar mesas</b> deixa todo mundo livre no café. À esquerda ficam as salas e agentes (toque num nome para abrir os detalhes); embaixo, a atividade recente; no topo, os contadores.<br>
+    • Arraste o fundo para mover o mapa; roda do mouse, pinça ou duplo clique amplia onde você aponta; o botão ⌖ volta ao enquadramento inicial (personagens e baias grandes, focado no conteúdo; afaste o zoom para ver o andar inteiro).<br>
+    • Quem aguarda aprovação levanta a mão e a plaquinha pisca em âmbar; bloqueado pisca em vermelho. Ao concluir, aparece o selo de entrega. A luz da cena acompanha o relógio local (dia/noite) e o painel mostra a atividade registrada hoje.</p>
     <h3>Dados</h3>
     <p>Os agentes e status iniciais ficam em <b>agents.json</b>. As alterações feitas
     aqui são salvas só neste navegador (localStorage), sem simular atividade automática.</p>
@@ -1615,7 +1739,7 @@ function openHelp() {
 function openSettings() {
   openPanel("Configurações", `
     <p>Preferências locais desta cópia do escritório.</p>
-    <button class="panel-btn secondary" id="cfg-fit">Enquadrar o andar inteiro</button>
+    <button class="panel-btn secondary" id="cfg-fit">Reenquadrar a cena</button>
     <button class="panel-btn secondary" id="cfg-reset">Restaurar dados do agents.json</button>
     <p class="empty-note" style="margin-top:14px">Restaurar apaga as alterações salvas neste navegador
     e volta aos status e tarefas do arquivo agents.json.</p>
@@ -1643,7 +1767,7 @@ async function init() {
   tickClock();
   setInterval(tickClock, 20000);
   try {
-    await loadState();
+    await Promise.all([loadState(), loadAssets()]);
   } catch (e) {
     $("#loading").textContent = "Não consegui carregar agents.json. Sirva a pasta com um servidor local (veja o README).";
     return;
@@ -1658,28 +1782,39 @@ async function init() {
   }
   $("#loading").remove();
   wasMobileViewport = isMobileViewport();
+  buildFloorLayer();
+  resizeCanvas();
   buildPlates();
   render();
   fitScene(true);
-  openDefault();
-  /* celular: diálogo começa recolhido; expande ao tocar num agente
-     ou no cabeçalho, liberando a altura para a cena */
-  if (isMobileViewport()) $("#panel").classList.add("minimized");
   bindStage();
+  const actions = { dispatch: openDispatch, team: openTeam, moves: openMoves, release: releaseAll };
   $("#btn-dispatch").addEventListener("click", openDispatch);
   $("#btn-team").addEventListener("click", openTeam);
   $("#btn-moves").addEventListener("click", openMoves);
   $("#btn-release").addEventListener("click", releaseAll);
+  document.querySelectorAll("[data-action]").forEach((btn) =>
+    btn.addEventListener("click", () => actions[btn.dataset.action]?.()));
   $("#dialogue-reopen").addEventListener("click", () => openDefault());
+  $("#btn-sidebar").addEventListener("click", () => {
+    const stage = $("#stage");
+    if (window.innerWidth <= 900) stage.classList.toggle("sidebar-open");
+    else { stage.classList.toggle("sidebar-closed"); fitScene(false); }
+  });
+  $("#feed-toggle").addEventListener("click", () => {
+    $("#stage").classList.toggle("feed-collapsed");
+    fitScene(false);
+  });
+  $("#side-filter").addEventListener("input", renderSidebar);
   $("#zoom-in").addEventListener("click", () => zoomCenter(1.3));
   $("#zoom-out").addEventListener("click", () => zoomCenter(1 / 1.3));
   $("#zoom-fit").addEventListener("click", () => fitScene(true));
   window.addEventListener("resize", () => {
+    resizeCanvas();
     const mobile = isMobileViewport();
     if (mobile !== wasMobileViewport) {
-      /* cruzou o breakpoint: troca viewBox/plaquinhas e reenquadra */
       wasMobileViewport = mobile;
-      render();
+      refreshPlateContent();
       fitScene(true);
       if (mobile && panelMode === "default") $("#panel").classList.add("minimized");
     } else {
@@ -1698,17 +1833,17 @@ async function init() {
     }, 350);
   }
 
-  /* gancho de teste automatizado: ?autotest=1 exercita clique, liberar
-     mesas (caminhada), zoom centrado, arrasto e reenquadrar */
+  /* gancho de teste automatizado: ?autotest=1 exercita clique na
+     plaquinha, liberar mesas (caminhada), zoom, arrasto e reenquadrar */
   if (new URLSearchParams(location.search).has("autotest")) {
-    const first = document.querySelector("#scene .agent");
-    first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const firstPlate = document.querySelector("#plates .plate");
+    firstPlate.click();
     const panelOk = !$("#panel").classList.contains("hidden") && $("#panel").textContent.includes("Despachar tarefa");
     closePanel();
     $("#btn-release").click();
     const c = counts();
     const releaseOk = c.livre === c.total && c.total === 14;
-    const walking = document.querySelectorAll("#scene .agent.walking").length;
+    const walking = Object.keys(walks).length;
     const speeds = Object.values(walks).map((w) => w.speed);
     const speedTxt = speeds.length ? `${Math.min(...speeds)}-${Math.max(...speeds)}` : "0";
     const wrap = $("#scene-wrap"), rect = wrap.getBoundingClientRect();
@@ -1725,10 +1860,17 @@ async function init() {
     panX = 99999; panY = -99999; fitScene(false);
     const clampOk = Math.abs(panX) < 4000 && Math.abs(panY) < 3000;
     fitScene(true);
-    const fitOk = zoom === 1 && panX === 0 &&
-      panY === (isMobileViewport() ? mobileFitPanY() : 0);
+    const fp = fitPan();
+    const fitOk = zoom === 1 &&
+      Math.abs(panX - fp.x) < 0.01 && Math.abs(panY - fp.y) < 0.01;
+    openDefault();
+    const feedOk = $("#panel").textContent.includes("Atividade de hoje");
+    setAgent(agents[0].id, "concluido", agents[0].task, `${agents[0].name} concluiu e entregou.`);
+    const entregaOk = deliveryFxCount > 0 && !!document.querySelector("#fx .fx-badge");
     document.title = `AUTOTEST panel=${panelOk} release=${releaseOk} total=${c.total} ` +
-      `walking=${walking} speed=${speedTxt} zoom=${zoomOk} pan=${panOk} clamp=${clampOk} fit=${fitOk}`;
+      `walking=${walking} speed=${speedTxt} zoom=${zoomOk} pan=${panOk} clamp=${clampOk} fit=${fitOk} ` +
+      `feed=${feedOk} entrega=${entregaOk} dia=${daypart} ` +
+      `atlas=${atlasMode} sprites=${SPRITES.size}`;
     const div = document.createElement("div");
     div.id = "autotest-result";
     div.textContent = document.title;

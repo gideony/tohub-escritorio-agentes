@@ -4,50 +4,82 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Escritório dos Agentes</title>
-<meta name="description" content="Escritório pixel-art isométrico de andar aberto único para acompanhar agentes de desenvolvimento: cubículos, corredor, whiteboard, café e sala de coordenação.">
-<link rel="stylesheet" href="styles.css?v=3">
+<meta name="description" content="Escritório pixel-art isométrico de andar aberto único para acompanhar agentes de desenvolvimento: contadores no topo, salas e agentes à esquerda, atividade embaixo, 13 cubículos, sala de coordenação, corredor, whiteboard/reunião e canto café. Sprites originais em atlas (assets/atlas-data.js + assets/atlas.json).">
+<link rel="stylesheet" href="styles.css?v=9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,6 58,20 32,34 6,20' fill='%2379ada4'/%3E%3Cpolygon points='6,20 32,34 32,56 6,42' fill='%235b6f89'/%3E%3Cpolygon points='58,20 32,34 32,56 58,42' fill='%2346507a'/%3E%3C/svg%3E">
 </head>
 <body>
 <main id="stage" aria-label="Cena isométrica do escritório">
-  <div id="scene-wrap"><div id="scene"></div></div>
+  <div id="scene-wrap"><canvas id="scene-canvas" role="img" aria-label="Escritório isométrico de andar aberto"></canvas></div>
+  <div id="daynight" aria-hidden="true"></div>
   <div id="plates" aria-label="Plaquinhas dos agentes"></div>
+  <div id="fx" aria-hidden="true"></div>
   <div id="loading">Carregando o escritório…</div>
 
-  <!-- caixa de diálogo estilo jogo (superior esquerda) -->
-  <aside id="panel" class="hidden" aria-live="polite"></aside>
-  <button id="dialogue-reopen" class="hidden" title="Abrir caixa de diálogo">▸ Equipe — agora</button>
-
-  <!-- zoom (inferior esquerda) -->
-  <div id="zoom-group" aria-label="Zoom da cena">
-    <button id="zoom-in" title="Aproximar" aria-label="Aproximar">＋</button>
-    <button id="zoom-out" title="Afastar" aria-label="Afastar">−</button>
-    <button id="zoom-fit" title="Enquadrar o andar inteiro" aria-label="Enquadrar">⌖</button>
-  </div>
-
-  <!-- painel de controle (inferior direita) -->
-  <section id="control" aria-label="Painel de controle">
-    <h2>Painel de controle</h2>
-    <div class="cp-rows">
-      <div class="cp-row"><span>Agentes:</span><b id="cp-total">14</b></div>
-      <div class="cp-row"><span><i style="background:#57c46a"></i>Trabalhando:</span><b id="cp-trabalhando" style="color:#57c46a">0</b></div>
-      <div class="cp-row"><span><i style="background:#e0a83c"></i>Aguardando:</span><b id="cp-aguardando" style="color:#e0a83c">0</b></div>
-      <div class="cp-row"><span><i style="background:#e05a4e"></i>Bloqueados:</span><b id="cp-bloqueado" style="color:#e05a4e">0</b></div>
-      <div class="cp-row"><span><i style="background:#4fb3bf"></i>Concluídos:</span><b id="cp-concluido" style="color:#4fb3bf">0</b></div>
-      <div class="cp-row"><span><i style="background:#93a3b5"></i>Livres:</span><b id="cp-livre" style="color:#93a3b5">0</b></div>
-      <div class="cp-row cp-state"><span>Estado:</span><b id="cp-estado">Operativo</b></div>
+  <!-- barra superior: título, contadores, estado e ações -->
+  <header id="topbar" aria-label="Contadores e ações">
+    <button id="btn-sidebar" title="Salas e agentes" aria-label="Mostrar ou esconder salas e agentes">☰</button>
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,6 58,20 32,34 6,20" fill="#79ada4"/><polygon points="6,20 32,34 32,56 6,42" fill="#5b6f89"/><polygon points="58,20 32,34 32,56 58,42" fill="#46507a"/></svg>
+      <div><strong>Escritório</strong><span>dos Agentes</span></div>
     </div>
-    <div class="cp-actions">
-      <button id="btn-dispatch" title="Despachar tarefa"><span>＋</span>Despachar</button>
-      <button id="btn-team" title="Equipe"><span>☰</span>Equipe</button>
-      <button id="btn-moves" title="Movimento"><span>↻</span>Movimento</button>
-      <button id="btn-release" title="Liberar todas as mesas"><span>▦</span>Liberar mesas</button>
+    <nav class="counters" aria-label="Contadores de agentes">
+      <div class="counter"><b id="cp-total">14</b><span>agentes</span></div>
+      <div class="counter"><b id="cp-trabalhando" style="color:#57c46a">0</b><span>trabalhando</span></div>
+      <div class="counter"><b id="cp-aguardando" style="color:#e0a83c">0</b><span>aguardando</span></div>
+      <div class="counter"><b id="cp-bloqueado" style="color:#e05a4e">0</b><span>bloqueados</span></div>
+      <div class="counter"><b id="cp-concluido" style="color:#4fb3bf">0</b><span>concluídos</span></div>
+      <div class="counter"><b id="cp-livre" style="color:#93a3b5">0</b><span>livres</span></div>
+      <div class="counter state"><b id="cp-estado">Operativo</b><span>estado · <i id="pill-clock">--:--</i></span></div>
+    </nav>
+    <div class="top-actions">
+      <button id="btn-dispatch" class="act primary" title="Despachar tarefa">＋ Despachar</button>
+      <button id="btn-release" class="act" title="Liberar todas as mesas">Liberar mesas</button>
+      <button id="btn-moves" class="act" title="Movimento do escritório">Movimento</button>
+      <button id="dialogue-reopen" class="act" title="Equipe — agora">Agora</button>
+      <span class="zoom-group" aria-label="Zoom da cena">
+        <button id="zoom-out" title="Afastar" aria-label="Afastar">−</button>
+        <button id="zoom-in" title="Aproximar" aria-label="Aproximar">＋</button>
+        <button id="zoom-fit" title="Reenquadrar a cena" aria-label="Reenquadrar">⌖</button>
+      </span>
     </div>
-    <div class="cp-foot"><span id="pill-clock">--:--</span><span title="Movimentos registrados"><b id="pill-moves">0</b> registros</span></div>
+  </header>
+
+  <!-- esquerda: salas e agentes -->
+  <aside id="sidebar" aria-label="Salas e agentes">
+    <div class="side-head">
+      <h2>Salas e agentes</h2>
+      <button id="btn-team" title="Equipe">Equipe</button>
+    </div>
+    <label class="side-search">
+      <span aria-hidden="true">⌕</span>
+      <input id="side-filter" type="search" placeholder="Buscar agente…" autocomplete="off">
+    </label>
+    <div id="side-rooms"></div>
+  </aside>
+
+  <!-- embaixo: feed de atividade (+ ações no celular) -->
+  <section id="feedbar" aria-label="Atividade recente">
+    <div class="feed-head">
+      <h2>Atividade</h2>
+      <span><b id="pill-moves">0</b> registros</span>
+      <button id="feed-toggle" title="Recolher ou expandir atividade" aria-label="Recolher ou expandir atividade">⌄</button>
+    </div>
+    <div id="feed-rows"></div>
+    <div class="feed-actions">
+      <button class="act primary" data-action="dispatch">Despachar</button>
+      <button class="act" data-action="team">Equipe</button>
+      <button class="act" data-action="moves">Movimento</button>
+      <button class="act" data-action="release">Liberar mesas</button>
+    </div>
   </section>
+
+  <!-- detalhes / diálogo (gaveta à direita; folha inferior no celular) -->
+  <aside id="panel" class="hidden" aria-live="polite"></aside>
 
   <div id="toast" class="hidden" role="status"></div>
 </main>
-<script src="app.js?v=3"></script>
+<script src="assets/atlas-data.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

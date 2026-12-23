@@ -1,0 +1,7336 @@
+{
+ "meta": {
+  "image": "atlas.png",
+  "webp": "atlas.webp",
+  "size": [
+   2046,
+   1452
+  ],
+  "scale": 1,
+  "license": "MIT — arte original do projeto ToHub (ver LEIA-ME.md)",
+  "projection": {
+   "tile": [
+    58,
+    26
+   ],
+   "descricao": "dimétrica: u=SE (+58,+26), v=SW (-58,+26), z=altura em px; tampo da mesa z=42, assento z=30, personagem em pé ~110px"
+  },
+  "uso": "drawImage(atlas, s.x, s.y, s.w, s.h, px - s.anchor[0]*escala, py - s.anchor[1]*escala, s.w*escala, s.h*escala) com imageSmoothing desligado (nearest); escala inteira sempre que possível"
+ },
+ "baia": {
+  "canvas": [
+   360,
+   300
+  ],
+  "ordem": [
+   "piso",
+   "divisoria-esq",
+   "divisoria-dir",
+   "mesa",
+   "monitores",
+   "teclado",
+   "planta",
+   "<agentes/ID/sentado>",
+   "<agentes/ID/cadeira-costas>"
+  ],
+  "sentadoOffset": [
+   98,
+   84
+  ],
+  "nota": "móveis e cadeiras têm âncora na origem da baia: desenhar todos no mesmo ponto (px,py) monta a baia; o sentado vai em (px+98, py+84) — ver baiaOffset de cada sprite. Cadeira vazia: cadeira-frente (ou a do agente) no lugar da de costas, sem o personagem."
+ },
+ "sprites": {
+  "agentes/arquiteto/anda-NE-1": {
+   "x": 726,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NE-2": {
+   "x": 174,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NE-3": {
+   "x": 786,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NE-4": {
+   "x": 226,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NO-1": {
+   "x": 842,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NO-2": {
+   "x": 278,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NO-3": {
+   "x": 902,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-NO-4": {
+   "x": 330,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-SE-1": {
+   "x": 1721,
+   "y": 377,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/arquiteto/anda-SE-2": {
+   "x": 382,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-SE-3": {
+   "x": 1781,
+   "y": 377,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/arquiteto/anda-SE-4": {
+   "x": 434,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-SO-1": {
+   "x": 1837,
+   "y": 377,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/arquiteto/anda-SO-2": {
+   "x": 486,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/anda-SO-3": {
+   "x": 1897,
+   "y": 377,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/arquiteto/anda-SO-4": {
+   "x": 538,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/arquiteto/cadeira-costas": {
+   "x": 1439,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/arquiteto/cadeira-frente": {
+   "x": 314,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/arquiteto/pe-NE": {
+   "x": 1953,
+   "y": 377,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/arquiteto/pe-NO": {
+   "x": 2,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/arquiteto/pe-SE": {
+   "x": 897,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/arquiteto/pe-SO": {
+   "x": 949,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/arquiteto/sentado": {
+   "x": 1001,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/back-end/anda-NE-1": {
+   "x": 958,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NE-2": {
+   "x": 590,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NE-3": {
+   "x": 1018,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NE-4": {
+   "x": 642,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NO-1": {
+   "x": 1074,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NO-2": {
+   "x": 694,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NO-3": {
+   "x": 1134,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/back-end/anda-NO-4": {
+   "x": 746,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-SE-1": {
+   "x": 54,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/back-end/anda-SE-2": {
+   "x": 798,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-SE-3": {
+   "x": 114,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/back-end/anda-SE-4": {
+   "x": 850,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-SO-1": {
+   "x": 170,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/back-end/anda-SO-2": {
+   "x": 902,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/anda-SO-3": {
+   "x": 230,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/back-end/anda-SO-4": {
+   "x": 954,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/back-end/cadeira-costas": {
+   "x": 1519,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/back-end/cadeira-frente": {
+   "x": 389,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/back-end/pe-NE": {
+   "x": 286,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/back-end/pe-NO": {
+   "x": 338,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/back-end/pe-SE": {
+   "x": 1088,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/back-end/pe-SO": {
+   "x": 1140,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/back-end/sentado": {
+   "x": 1192,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/banco-dados/anda-NE-1": {
+   "x": 1190,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NE-2": {
+   "x": 1006,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NE-3": {
+   "x": 1250,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NE-4": {
+   "x": 1058,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NO-1": {
+   "x": 1306,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NO-2": {
+   "x": 1110,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NO-3": {
+   "x": 1366,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-NO-4": {
+   "x": 1162,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-SE-1": {
+   "x": 390,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/banco-dados/anda-SE-2": {
+   "x": 1214,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-SE-3": {
+   "x": 450,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/banco-dados/anda-SE-4": {
+   "x": 1266,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-SO-1": {
+   "x": 506,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/banco-dados/anda-SO-2": {
+   "x": 1318,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/anda-SO-3": {
+   "x": 566,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/banco-dados/anda-SO-4": {
+   "x": 1370,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/banco-dados/cadeira-costas": {
+   "x": 1599,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/banco-dados/cadeira-frente": {
+   "x": 464,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/banco-dados/pe-NE": {
+   "x": 622,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/banco-dados/pe-NO": {
+   "x": 674,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/banco-dados/pe-SE": {
+   "x": 1279,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/banco-dados/pe-SO": {
+   "x": 1331,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/banco-dados/sentado": {
+   "x": 1383,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/design-ux/anda-NE-1": {
+   "x": 1422,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NE-2": {
+   "x": 1422,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NE-3": {
+   "x": 1482,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NE-4": {
+   "x": 1474,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NO-1": {
+   "x": 1538,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NO-2": {
+   "x": 1526,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NO-3": {
+   "x": 1598,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-NO-4": {
+   "x": 1578,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-SE-1": {
+   "x": 726,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/design-ux/anda-SE-2": {
+   "x": 1630,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-SE-3": {
+   "x": 786,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/design-ux/anda-SE-4": {
+   "x": 1682,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-SO-1": {
+   "x": 842,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/design-ux/anda-SO-2": {
+   "x": 1734,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/anda-SO-3": {
+   "x": 902,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/design-ux/anda-SO-4": {
+   "x": 1786,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/design-ux/cadeira-costas": {
+   "x": 1679,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/design-ux/cadeira-frente": {
+   "x": 539,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/design-ux/pe-NE": {
+   "x": 958,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/design-ux/pe-NO": {
+   "x": 1010,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/design-ux/pe-SE": {
+   "x": 1470,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/design-ux/pe-SO": {
+   "x": 1522,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/design-ux/sentado": {
+   "x": 1574,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/devops/anda-NE-1": {
+   "x": 1654,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/devops/anda-NE-2": {
+   "x": 1838,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-NE-3": {
+   "x": 1714,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/devops/anda-NE-4": {
+   "x": 1890,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-NO-1": {
+   "x": 1770,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/devops/anda-NO-2": {
+   "x": 1942,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-NO-3": {
+   "x": 1830,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/devops/anda-NO-4": {
+   "x": 1994,
+   "y": 927,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-SE-1": {
+   "x": 1062,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/devops/anda-SE-2": {
+   "x": 2,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-SE-3": {
+   "x": 1122,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/devops/anda-SE-4": {
+   "x": 54,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-SO-1": {
+   "x": 1178,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/devops/anda-SO-2": {
+   "x": 106,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/anda-SO-3": {
+   "x": 1238,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/devops/anda-SO-4": {
+   "x": 158,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/devops/cadeira-costas": {
+   "x": 1759,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/devops/cadeira-frente": {
+   "x": 614,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/devops/pe-NE": {
+   "x": 1294,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/devops/pe-NO": {
+   "x": 1346,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/devops/pe-SE": {
+   "x": 1661,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/devops/pe-SO": {
+   "x": 1713,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/devops/sentado": {
+   "x": 1765,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/documentacao/anda-NE-1": {
+   "x": 1886,
+   "y": 709,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NE-2": {
+   "x": 210,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NE-3": {
+   "x": 1946,
+   "y": 709,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NE-4": {
+   "x": 262,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NO-1": {
+   "x": 2,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NO-2": {
+   "x": 314,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NO-3": {
+   "x": 62,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-NO-4": {
+   "x": 366,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-SE-1": {
+   "x": 1398,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/documentacao/anda-SE-2": {
+   "x": 418,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-SE-3": {
+   "x": 1458,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/documentacao/anda-SE-4": {
+   "x": 470,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-SO-1": {
+   "x": 1514,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/documentacao/anda-SO-2": {
+   "x": 522,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/anda-SO-3": {
+   "x": 1574,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/documentacao/anda-SO-4": {
+   "x": 574,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/documentacao/cadeira-costas": {
+   "x": 1839,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/documentacao/cadeira-frente": {
+   "x": 689,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/documentacao/pe-NE": {
+   "x": 1630,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/documentacao/pe-NO": {
+   "x": 1682,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/documentacao/pe-SE": {
+   "x": 1852,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/documentacao/pe-SO": {
+   "x": 1904,
+   "y": 224,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/documentacao/sentado": {
+   "x": 1956,
+   "y": 224,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/front-end/anda-NE-1": {
+   "x": 118,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NE-2": {
+   "x": 626,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NE-3": {
+   "x": 178,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NE-4": {
+   "x": 678,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NO-1": {
+   "x": 234,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NO-2": {
+   "x": 730,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NO-3": {
+   "x": 294,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/front-end/anda-NO-4": {
+   "x": 782,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-SE-1": {
+   "x": 1734,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/front-end/anda-SE-2": {
+   "x": 834,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-SE-3": {
+   "x": 1794,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/front-end/anda-SE-4": {
+   "x": 886,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-SO-1": {
+   "x": 1850,
+   "y": 489,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/front-end/anda-SO-2": {
+   "x": 938,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/anda-SO-3": {
+   "x": 1910,
+   "y": 489,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/front-end/anda-SO-4": {
+   "x": 990,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/front-end/cadeira-costas": {
+   "x": 1919,
+   "y": 1247,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/front-end/cadeira-frente": {
+   "x": 764,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/front-end/pe-NE": {
+   "x": 1966,
+   "y": 489,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/front-end/pe-NO": {
+   "x": 2,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/front-end/pe-SE": {
+   "x": 2,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/front-end/pe-SO": {
+   "x": 54,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/front-end/sentado": {
+   "x": 106,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/orquestrador/anda-NE-1": {
+   "x": 350,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NE-2": {
+   "x": 1042,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NE-3": {
+   "x": 410,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NE-4": {
+   "x": 1094,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NO-1": {
+   "x": 466,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NO-2": {
+   "x": 1146,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NO-3": {
+   "x": 526,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-NO-4": {
+   "x": 1198,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-SE-1": {
+   "x": 54,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/orquestrador/anda-SE-2": {
+   "x": 1250,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-SE-3": {
+   "x": 114,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/orquestrador/anda-SE-4": {
+   "x": 1302,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-SO-1": {
+   "x": 170,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/orquestrador/anda-SO-2": {
+   "x": 1354,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/anda-SO-3": {
+   "x": 230,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/orquestrador/anda-SO-4": {
+   "x": 1406,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/orquestrador/cadeira-costas": {
+   "x": 2,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/orquestrador/cadeira-frente": {
+   "x": 839,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/orquestrador/pe-NE": {
+   "x": 286,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/orquestrador/pe-NO": {
+   "x": 338,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/orquestrador/pe-SE": {
+   "x": 193,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/orquestrador/pe-SO": {
+   "x": 245,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/orquestrador/sentado": {
+   "x": 297,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/qa/anda-NE-1": {
+   "x": 582,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/qa/anda-NE-2": {
+   "x": 1458,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-NE-3": {
+   "x": 642,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/qa/anda-NE-4": {
+   "x": 1510,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-NO-1": {
+   "x": 698,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/qa/anda-NO-2": {
+   "x": 1562,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-NO-3": {
+   "x": 758,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/qa/anda-NO-4": {
+   "x": 1614,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-SE-1": {
+   "x": 390,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/qa/anda-SE-2": {
+   "x": 1666,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-SE-3": {
+   "x": 450,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/qa/anda-SE-4": {
+   "x": 1718,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-SO-1": {
+   "x": 506,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/qa/anda-SO-2": {
+   "x": 1770,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/anda-SO-3": {
+   "x": 566,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/qa/anda-SO-4": {
+   "x": 1822,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/qa/cadeira-costas": {
+   "x": 82,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/qa/cadeira-frente": {
+   "x": 914,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/qa/pe-NE": {
+   "x": 622,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/qa/pe-NO": {
+   "x": 674,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/qa/pe-SE": {
+   "x": 384,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/qa/pe-SO": {
+   "x": 436,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/qa/sentado": {
+   "x": 488,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/requisitos/anda-NE-1": {
+   "x": 814,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NE-2": {
+   "x": 1874,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NE-3": {
+   "x": 874,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NE-4": {
+   "x": 1926,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NO-1": {
+   "x": 930,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NO-2": {
+   "x": 1978,
+   "y": 1035,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NO-3": {
+   "x": 990,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-NO-4": {
+   "x": 2,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-SE-1": {
+   "x": 726,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/requisitos/anda-SE-2": {
+   "x": 54,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-SE-3": {
+   "x": 786,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/requisitos/anda-SE-4": {
+   "x": 106,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-SO-1": {
+   "x": 842,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/requisitos/anda-SO-2": {
+   "x": 158,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/anda-SO-3": {
+   "x": 902,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/requisitos/anda-SO-4": {
+   "x": 210,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/requisitos/cadeira-costas": {
+   "x": 162,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/requisitos/cadeira-frente": {
+   "x": 989,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/requisitos/pe-NE": {
+   "x": 958,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/requisitos/pe-NO": {
+   "x": 1010,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/requisitos/pe-SE": {
+   "x": 575,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/requisitos/pe-SO": {
+   "x": 627,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/requisitos/sentado": {
+   "x": 679,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/revisor/anda-NE-1": {
+   "x": 1046,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NE-2": {
+   "x": 262,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NE-3": {
+   "x": 1106,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NE-4": {
+   "x": 314,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NO-1": {
+   "x": 1162,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NO-2": {
+   "x": 366,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NO-3": {
+   "x": 1222,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/revisor/anda-NO-4": {
+   "x": 418,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-SE-1": {
+   "x": 1062,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/revisor/anda-SE-2": {
+   "x": 470,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-SE-3": {
+   "x": 1122,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/revisor/anda-SE-4": {
+   "x": 522,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-SO-1": {
+   "x": 1178,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/revisor/anda-SO-2": {
+   "x": 574,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/anda-SO-3": {
+   "x": 1238,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/revisor/anda-SO-4": {
+   "x": 626,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/revisor/cadeira-costas": {
+   "x": 242,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/revisor/cadeira-frente": {
+   "x": 1064,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/revisor/pe-NE": {
+   "x": 1294,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/revisor/pe-NO": {
+   "x": 1346,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/revisor/pe-SE": {
+   "x": 766,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/revisor/pe-SO": {
+   "x": 818,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/revisor/sentado": {
+   "x": 870,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/seguranca/anda-NE-1": {
+   "x": 1278,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NE-2": {
+   "x": 678,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NE-3": {
+   "x": 1338,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NE-4": {
+   "x": 730,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NO-1": {
+   "x": 1394,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NO-2": {
+   "x": 782,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NO-3": {
+   "x": 1454,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-NO-4": {
+   "x": 834,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-SE-1": {
+   "x": 1398,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/seguranca/anda-SE-2": {
+   "x": 886,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-SE-3": {
+   "x": 1458,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/seguranca/anda-SE-4": {
+   "x": 938,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-SO-1": {
+   "x": 1514,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/seguranca/anda-SO-2": {
+   "x": 990,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/anda-SO-3": {
+   "x": 1574,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/seguranca/anda-SO-4": {
+   "x": 1042,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/seguranca/cadeira-costas": {
+   "x": 322,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/seguranca/cadeira-frente": {
+   "x": 1139,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/seguranca/pe-NE": {
+   "x": 1630,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/seguranca/pe-NO": {
+   "x": 1682,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/seguranca/pe-SE": {
+   "x": 957,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/seguranca/pe-SO": {
+   "x": 1009,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/seguranca/sentado": {
+   "x": 1061,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/tempo-real/anda-NE-1": {
+   "x": 1510,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NE-2": {
+   "x": 1094,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NE-3": {
+   "x": 1570,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NE-4": {
+   "x": 1146,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NO-1": {
+   "x": 1626,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NO-2": {
+   "x": 1198,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NO-3": {
+   "x": 1686,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-NO-4": {
+   "x": 1250,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-SE-1": {
+   "x": 1734,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/tempo-real/anda-SE-2": {
+   "x": 1302,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-SE-3": {
+   "x": 1794,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/tempo-real/anda-SE-4": {
+   "x": 1354,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-SO-1": {
+   "x": 1850,
+   "y": 599,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/tempo-real/anda-SO-2": {
+   "x": 1406,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/anda-SO-3": {
+   "x": 1910,
+   "y": 599,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/tempo-real/anda-SO-4": {
+   "x": 1458,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/tempo-real/cadeira-costas": {
+   "x": 402,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/tempo-real/cadeira-frente": {
+   "x": 1214,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/tempo-real/pe-NE": {
+   "x": 1966,
+   "y": 599,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/tempo-real/pe-NO": {
+   "x": 2,
+   "y": 709,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/tempo-real/pe-SE": {
+   "x": 1148,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/tempo-real/pe-SO": {
+   "x": 1200,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/tempo-real/sentado": {
+   "x": 1252,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "agentes/verificar-entrega/anda-NE-1": {
+   "x": 1742,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NE-2": {
+   "x": 1510,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NE-3": {
+   "x": 1802,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NE-4": {
+   "x": 1562,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NO-1": {
+   "x": 1858,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NO-2": {
+   "x": 1614,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NO-3": {
+   "x": 1918,
+   "y": 819,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-NO-4": {
+   "x": 1666,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-SE-1": {
+   "x": 54,
+   "y": 709,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/anda-SE-2": {
+   "x": 1718,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-SE-3": {
+   "x": 114,
+   "y": 709,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/anda-SE-4": {
+   "x": 1770,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-SO-1": {
+   "x": 170,
+   "y": 709,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/anda-SO-2": {
+   "x": 1822,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/anda-SO-3": {
+   "x": 230,
+   "y": 709,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/anda-SO-4": {
+   "x": 1874,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "agentes/verificar-entrega/cadeira-costas": {
+   "x": 482,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "agentes/verificar-entrega/cadeira-frente": {
+   "x": 1289,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "agentes/verificar-entrega/pe-NE": {
+   "x": 286,
+   "y": 709,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/pe-NO": {
+   "x": 338,
+   "y": 709,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "agentes/verificar-entrega/pe-SE": {
+   "x": 1339,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/verificar-entrega/pe-SO": {
+   "x": 1391,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "agentes/verificar-entrega/sentado": {
+   "x": 1443,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "cadeira-costas": {
+   "x": 562,
+   "y": 1353,
+   "w": 78,
+   "h": 97,
+   "anchor": [
+    -112,
+    -132
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    112,
+    132
+   ]
+  },
+  "cadeira-frente": {
+   "x": 1364,
+   "y": 1247,
+   "w": 73,
+   "h": 101,
+   "anchor": [
+    -110,
+    -128
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    110,
+    128
+   ]
+  },
+  "divisoria-dir": {
+   "x": 2,
+   "y": 224,
+   "w": 160,
+   "h": 151,
+   "anchor": [
+    -166,
+    -63
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    166,
+    63
+   ]
+  },
+  "divisoria-esq": {
+   "x": 164,
+   "y": 224,
+   "w": 160,
+   "h": 151,
+   "anchor": [
+    -35,
+    -63
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    35,
+    63
+   ]
+  },
+  "extras/alerta-bloqueado": {
+   "x": 979,
+   "y": 1353,
+   "w": 49,
+   "h": 52,
+   "anchor": [
+    24,
+    24
+   ],
+   "sourceSize": [
+    56,
+    56
+   ],
+   "trim": [
+    4,
+    4
+   ]
+  },
+  "extras/bancada-cafe": {
+   "x": 1023,
+   "y": 2,
+   "w": 254,
+   "h": 166,
+   "anchor": [
+    131,
+    107
+   ],
+   "sourceSize": [
+    360,
+    250
+   ],
+   "trim": [
+    49,
+    61
+   ]
+  },
+  "extras/cadeira-reuniao-costas": {
+   "x": 772,
+   "y": 224,
+   "w": 123,
+   "h": 114,
+   "anchor": [
+    64,
+    84
+   ],
+   "sourceSize": [
+    170,
+    180
+   ],
+   "trim": [
+    21,
+    54
+   ]
+  },
+  "extras/cadeira-reuniao-frente": {
+   "x": 326,
+   "y": 224,
+   "w": 123,
+   "h": 132,
+   "anchor": [
+    64,
+    102
+   ],
+   "sourceSize": [
+    170,
+    180
+   ],
+   "trim": [
+    21,
+    36
+   ]
+  },
+  "extras/cafeteira": {
+   "x": 912,
+   "y": 1353,
+   "w": 65,
+   "h": 78,
+   "anchor": [
+    32,
+    62
+   ],
+   "sourceSize": [
+    120,
+    130
+   ],
+   "trim": [
+    28,
+    42
+   ]
+  },
+  "extras/estante": {
+   "x": 338,
+   "y": 2,
+   "w": 190,
+   "h": 215,
+   "anchor": [
+    93,
+    172
+   ],
+   "sourceSize": [
+    300,
+    270
+   ],
+   "trim": [
+    57,
+    40
+   ]
+  },
+  "extras/mesa-cafe": {
+   "x": 747,
+   "y": 1353,
+   "w": 163,
+   "h": 95,
+   "anchor": [
+    84,
+    56
+   ],
+   "sourceSize": [
+    230,
+    170
+   ],
+   "trim": [
+    31,
+    52
+   ]
+  },
+  "extras/mesa-direcao": {
+   "x": 2,
+   "y": 2,
+   "w": 334,
+   "h": 220,
+   "anchor": [
+    171,
+    142
+   ],
+   "sourceSize": [
+    400,
+    290
+   ],
+   "trim": [
+    29,
+    18
+   ]
+  },
+  "extras/mesa-reuniao": {
+   "x": 701,
+   "y": 2,
+   "w": 320,
+   "h": 173,
+   "anchor": [
+    162,
+    99
+   ],
+   "sourceSize": [
+    380,
+    280
+   ],
+   "trim": [
+    28,
+    51
+   ]
+  },
+  "extras/piso-claro": {
+   "x": 1030,
+   "y": 1353,
+   "w": 116,
+   "h": 52,
+   "anchor": [
+    58,
+    26
+   ],
+   "sourceSize": [
+    116,
+    52
+   ],
+   "trim": [
+    0,
+    0
+   ]
+  },
+  "extras/piso-corredor": {
+   "x": 1148,
+   "y": 1353,
+   "w": 116,
+   "h": 52,
+   "anchor": [
+    58,
+    26
+   ],
+   "sourceSize": [
+    116,
+    52
+   ],
+   "trim": [
+    0,
+    0
+   ]
+  },
+  "extras/piso-escuro": {
+   "x": 1266,
+   "y": 1353,
+   "w": 116,
+   "h": 52,
+   "anchor": [
+    58,
+    26
+   ],
+   "sourceSize": [
+    116,
+    52
+   ],
+   "trim": [
+    0,
+    0
+   ]
+  },
+  "extras/planta-chao": {
+   "x": 1630,
+   "y": 2,
+   "w": 88,
+   "h": 159,
+   "anchor": [
+    46,
+    137
+   ],
+   "sourceSize": [
+    140,
+    190
+   ],
+   "trim": [
+    24,
+    31
+   ]
+  },
+  "extras/poltrona": {
+   "x": 451,
+   "y": 224,
+   "w": 154,
+   "h": 124,
+   "anchor": [
+    79,
+    87
+   ],
+   "sourceSize": [
+    220,
+    200
+   ],
+   "trim": [
+    31,
+    51
+   ]
+  },
+  "extras/sofa": {
+   "x": 1720,
+   "y": 2,
+   "w": 227,
+   "h": 156,
+   "anchor": [
+    116,
+    103
+   ],
+   "sourceSize": [
+    330,
+    220
+   ],
+   "trim": [
+    49,
+    47
+   ]
+  },
+  "extras/whiteboard": {
+   "x": 530,
+   "y": 2,
+   "w": 169,
+   "h": 187,
+   "anchor": [
+    93,
+    153
+   ],
+   "sourceSize": [
+    280,
+    230
+   ],
+   "trim": [
+    47,
+    43
+   ]
+  },
+  "mesa": {
+   "x": 607,
+   "y": 224,
+   "w": 163,
+   "h": 121,
+   "anchor": [
+    -141,
+    -117
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    141,
+    117
+   ]
+  },
+  "monitores": {
+   "x": 642,
+   "y": 1353,
+   "w": 103,
+   "h": 97,
+   "anchor": [
+    -195,
+    -70
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    195,
+    70
+   ]
+  },
+  "personagem/anda-NE-1": {
+   "x": 1974,
+   "y": 819,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    27,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    4
+   ]
+  },
+  "personagem/anda-NE-2": {
+   "x": 1926,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-NE-3": {
+   "x": 2,
+   "y": 927,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    28,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    4
+   ]
+  },
+  "personagem/anda-NE-4": {
+   "x": 1978,
+   "y": 1141,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-NO-1": {
+   "x": 58,
+   "y": 927,
+   "w": 58,
+   "h": 106,
+   "anchor": [
+    31,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    4
+   ]
+  },
+  "personagem/anda-NO-2": {
+   "x": 2,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-NO-3": {
+   "x": 118,
+   "y": 927,
+   "w": 54,
+   "h": 106,
+   "anchor": [
+    26,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    4
+   ]
+  },
+  "personagem/anda-NO-4": {
+   "x": 54,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-SE-1": {
+   "x": 390,
+   "y": 709,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    27,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    19,
+    2
+   ]
+  },
+  "personagem/anda-SE-2": {
+   "x": 106,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-SE-3": {
+   "x": 450,
+   "y": 709,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    28,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    18,
+    2
+   ]
+  },
+  "personagem/anda-SE-4": {
+   "x": 158,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-SO-1": {
+   "x": 506,
+   "y": 709,
+   "w": 58,
+   "h": 108,
+   "anchor": [
+    31,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    15,
+    2
+   ]
+  },
+  "personagem/anda-SO-2": {
+   "x": 210,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/anda-SO-3": {
+   "x": 566,
+   "y": 709,
+   "w": 54,
+   "h": 108,
+   "anchor": [
+    26,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    20,
+    2
+   ]
+  },
+  "personagem/anda-SO-4": {
+   "x": 262,
+   "y": 1247,
+   "w": 50,
+   "h": 104,
+   "anchor": [
+    25,
+    106
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    4
+   ]
+  },
+  "personagem/pe-NE": {
+   "x": 622,
+   "y": 709,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "personagem/pe-NO": {
+   "x": 674,
+   "y": 709,
+   "w": 50,
+   "h": 108,
+   "anchor": [
+    25,
+    108
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    2
+   ]
+  },
+  "personagem/pe-SE": {
+   "x": 1530,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "personagem/pe-SO": {
+   "x": 1582,
+   "y": 377,
+   "w": 50,
+   "h": 110,
+   "anchor": [
+    25,
+    110
+   ],
+   "sourceSize": [
+    92,
+    112
+   ],
+   "trim": [
+    21,
+    0
+   ]
+  },
+  "personagem/sentado": {
+   "x": 1634,
+   "y": 377,
+   "w": 85,
+   "h": 110,
+   "anchor": [
+    -26,
+    -2
+   ],
+   "sourceSize": [
+    124,
+    112
+   ],
+   "trim": [
+    26,
+    2
+   ],
+   "baiaOffset": [
+    98,
+    84
+   ]
+  },
+  "piso": {
+   "x": 1279,
+   "y": 2,
+   "w": 349,
+   "h": 163,
+   "anchor": [
+    -6,
+    -130
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    6,
+    130
+   ]
+  },
+  "planta": {
+   "x": 1453,
+   "y": 1353,
+   "w": 21,
+   "h": 36,
+   "anchor": [
+    -240,
+    -146
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    240,
+    146
+   ]
+  },
+  "teclado": {
+   "x": 1384,
+   "y": 1353,
+   "w": 67,
+   "h": 37,
+   "anchor": [
+    -171,
+    -138
+   ],
+   "sourceSize": [
+    360,
+    300
+   ],
+   "trim": [
+    171,
+    138
+   ]
+  }
+ },
+ "agentes": {
+  "orquestrador": {
+   "nome": "Orquestrador",
+   "roupa": "#b98a3e",
+   "pele": "#c68642",
+   "cabelo": "#2b2118",
+   "cadeira": "#8f3a4e",
+   "sentado": "agentes/orquestrador/sentado",
+   "pe": {
+    "NE": "agentes/orquestrador/pe-NE",
+    "SE": "agentes/orquestrador/pe-SE",
+    "SO": "agentes/orquestrador/pe-SO",
+    "NO": "agentes/orquestrador/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/orquestrador/anda-NE-1",
+     "agentes/orquestrador/anda-NE-2",
+     "agentes/orquestrador/anda-NE-3",
+     "agentes/orquestrador/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/orquestrador/anda-SE-1",
+     "agentes/orquestrador/anda-SE-2",
+     "agentes/orquestrador/anda-SE-3",
+     "agentes/orquestrador/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/orquestrador/anda-SO-1",
+     "agentes/orquestrador/anda-SO-2",
+     "agentes/orquestrador/anda-SO-3",
+     "agentes/orquestrador/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/orquestrador/anda-NO-1",
+     "agentes/orquestrador/anda-NO-2",
+     "agentes/orquestrador/anda-NO-3",
+     "agentes/orquestrador/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/orquestrador/cadeira-costas",
+   "cadeiraFrente": "agentes/orquestrador/cadeira-frente"
+  },
+  "requisitos": {
+   "nome": "Analista de Requisitos",
+   "roupa": "#5b8fa8",
+   "pele": "#f1c27d",
+   "cabelo": "#5b3a1e",
+   "cadeira": "#c97a3f",
+   "sentado": "agentes/requisitos/sentado",
+   "pe": {
+    "NE": "agentes/requisitos/pe-NE",
+    "SE": "agentes/requisitos/pe-SE",
+    "SO": "agentes/requisitos/pe-SO",
+    "NO": "agentes/requisitos/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/requisitos/anda-NE-1",
+     "agentes/requisitos/anda-NE-2",
+     "agentes/requisitos/anda-NE-3",
+     "agentes/requisitos/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/requisitos/anda-SE-1",
+     "agentes/requisitos/anda-SE-2",
+     "agentes/requisitos/anda-SE-3",
+     "agentes/requisitos/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/requisitos/anda-SO-1",
+     "agentes/requisitos/anda-SO-2",
+     "agentes/requisitos/anda-SO-3",
+     "agentes/requisitos/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/requisitos/anda-NO-1",
+     "agentes/requisitos/anda-NO-2",
+     "agentes/requisitos/anda-NO-3",
+     "agentes/requisitos/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/requisitos/cadeira-costas",
+   "cadeiraFrente": "agentes/requisitos/cadeira-frente"
+  },
+  "arquiteto": {
+   "nome": "Arquiteto",
+   "roupa": "#7d7396",
+   "pele": "#8d5524",
+   "cabelo": "#111827",
+   "cadeira": "#4f8a5f",
+   "sentado": "agentes/arquiteto/sentado",
+   "pe": {
+    "NE": "agentes/arquiteto/pe-NE",
+    "SE": "agentes/arquiteto/pe-SE",
+    "SO": "agentes/arquiteto/pe-SO",
+    "NO": "agentes/arquiteto/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/arquiteto/anda-NE-1",
+     "agentes/arquiteto/anda-NE-2",
+     "agentes/arquiteto/anda-NE-3",
+     "agentes/arquiteto/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/arquiteto/anda-SE-1",
+     "agentes/arquiteto/anda-SE-2",
+     "agentes/arquiteto/anda-SE-3",
+     "agentes/arquiteto/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/arquiteto/anda-SO-1",
+     "agentes/arquiteto/anda-SO-2",
+     "agentes/arquiteto/anda-SO-3",
+     "agentes/arquiteto/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/arquiteto/anda-NO-1",
+     "agentes/arquiteto/anda-NO-2",
+     "agentes/arquiteto/anda-NO-3",
+     "agentes/arquiteto/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/arquiteto/cadeira-costas",
+   "cadeiraFrente": "agentes/arquiteto/cadeira-frente"
+  },
+  "design-ux": {
+   "nome": "Design / UX",
+   "roupa": "#a86a7d",
+   "pele": "#ffdbac",
+   "cabelo": "#7a4a5e",
+   "cadeira": "#2f5a8f",
+   "sentado": "agentes/design-ux/sentado",
+   "pe": {
+    "NE": "agentes/design-ux/pe-NE",
+    "SE": "agentes/design-ux/pe-SE",
+    "SO": "agentes/design-ux/pe-SO",
+    "NO": "agentes/design-ux/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/design-ux/anda-NE-1",
+     "agentes/design-ux/anda-NE-2",
+     "agentes/design-ux/anda-NE-3",
+     "agentes/design-ux/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/design-ux/anda-SE-1",
+     "agentes/design-ux/anda-SE-2",
+     "agentes/design-ux/anda-SE-3",
+     "agentes/design-ux/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/design-ux/anda-SO-1",
+     "agentes/design-ux/anda-SO-2",
+     "agentes/design-ux/anda-SO-3",
+     "agentes/design-ux/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/design-ux/anda-NO-1",
+     "agentes/design-ux/anda-NO-2",
+     "agentes/design-ux/anda-NO-3",
+     "agentes/design-ux/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/design-ux/cadeira-costas",
+   "cadeiraFrente": "agentes/design-ux/cadeira-frente"
+  },
+  "banco-dados": {
+   "nome": "Banco de Dados",
+   "roupa": "#5d8a6a",
+   "pele": "#e0ac69",
+   "cabelo": "#1f2937",
+   "cadeira": "#c4534b",
+   "sentado": "agentes/banco-dados/sentado",
+   "pe": {
+    "NE": "agentes/banco-dados/pe-NE",
+    "SE": "agentes/banco-dados/pe-SE",
+    "SO": "agentes/banco-dados/pe-SO",
+    "NO": "agentes/banco-dados/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/banco-dados/anda-NE-1",
+     "agentes/banco-dados/anda-NE-2",
+     "agentes/banco-dados/anda-NE-3",
+     "agentes/banco-dados/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/banco-dados/anda-SE-1",
+     "agentes/banco-dados/anda-SE-2",
+     "agentes/banco-dados/anda-SE-3",
+     "agentes/banco-dados/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/banco-dados/anda-SO-1",
+     "agentes/banco-dados/anda-SO-2",
+     "agentes/banco-dados/anda-SO-3",
+     "agentes/banco-dados/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/banco-dados/anda-NO-1",
+     "agentes/banco-dados/anda-NO-2",
+     "agentes/banco-dados/anda-NO-3",
+     "agentes/banco-dados/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/banco-dados/cadeira-costas",
+   "cadeiraFrente": "agentes/banco-dados/cadeira-frente"
+  },
+  "back-end": {
+   "nome": "Back-end",
+   "roupa": "#5d7d9c",
+   "pele": "#c68642",
+   "cabelo": "#111827",
+   "cadeira": "#b98a3e",
+   "sentado": "agentes/back-end/sentado",
+   "pe": {
+    "NE": "agentes/back-end/pe-NE",
+    "SE": "agentes/back-end/pe-SE",
+    "SO": "agentes/back-end/pe-SO",
+    "NO": "agentes/back-end/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/back-end/anda-NE-1",
+     "agentes/back-end/anda-NE-2",
+     "agentes/back-end/anda-NE-3",
+     "agentes/back-end/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/back-end/anda-SE-1",
+     "agentes/back-end/anda-SE-2",
+     "agentes/back-end/anda-SE-3",
+     "agentes/back-end/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/back-end/anda-SO-1",
+     "agentes/back-end/anda-SO-2",
+     "agentes/back-end/anda-SO-3",
+     "agentes/back-end/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/back-end/anda-NO-1",
+     "agentes/back-end/anda-NO-2",
+     "agentes/back-end/anda-NO-3",
+     "agentes/back-end/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/back-end/cadeira-costas",
+   "cadeiraFrente": "agentes/back-end/cadeira-frente"
+  },
+  "front-end": {
+   "nome": "Front-end",
+   "roupa": "#b07a4e",
+   "pele": "#f1c27d",
+   "cabelo": "#6b4423",
+   "cadeira": "#4e8a84",
+   "sentado": "agentes/front-end/sentado",
+   "pe": {
+    "NE": "agentes/front-end/pe-NE",
+    "SE": "agentes/front-end/pe-SE",
+    "SO": "agentes/front-end/pe-SO",
+    "NO": "agentes/front-end/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/front-end/anda-NE-1",
+     "agentes/front-end/anda-NE-2",
+     "agentes/front-end/anda-NE-3",
+     "agentes/front-end/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/front-end/anda-SE-1",
+     "agentes/front-end/anda-SE-2",
+     "agentes/front-end/anda-SE-3",
+     "agentes/front-end/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/front-end/anda-SO-1",
+     "agentes/front-end/anda-SO-2",
+     "agentes/front-end/anda-SO-3",
+     "agentes/front-end/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/front-end/anda-NO-1",
+     "agentes/front-end/anda-NO-2",
+     "agentes/front-end/anda-NO-3",
+     "agentes/front-end/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/front-end/cadeira-costas",
+   "cadeiraFrente": "agentes/front-end/cadeira-frente"
+  },
+  "tempo-real": {
+   "nome": "Tempo Real e Chat",
+   "roupa": "#4e8a84",
+   "pele": "#8d5524",
+   "cabelo": "#2f4f4a",
+   "cadeira": "#c46a9a",
+   "sentado": "agentes/tempo-real/sentado",
+   "pe": {
+    "NE": "agentes/tempo-real/pe-NE",
+    "SE": "agentes/tempo-real/pe-SE",
+    "SO": "agentes/tempo-real/pe-SO",
+    "NO": "agentes/tempo-real/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/tempo-real/anda-NE-1",
+     "agentes/tempo-real/anda-NE-2",
+     "agentes/tempo-real/anda-NE-3",
+     "agentes/tempo-real/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/tempo-real/anda-SE-1",
+     "agentes/tempo-real/anda-SE-2",
+     "agentes/tempo-real/anda-SE-3",
+     "agentes/tempo-real/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/tempo-real/anda-SO-1",
+     "agentes/tempo-real/anda-SO-2",
+     "agentes/tempo-real/anda-SO-3",
+     "agentes/tempo-real/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/tempo-real/anda-NO-1",
+     "agentes/tempo-real/anda-NO-2",
+     "agentes/tempo-real/anda-NO-3",
+     "agentes/tempo-real/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/tempo-real/cadeira-costas",
+   "cadeiraFrente": "agentes/tempo-real/cadeira-frente"
+  },
+  "qa": {
+   "nome": "QA / Testes",
+   "roupa": "#a89a4e",
+   "pele": "#ffdbac",
+   "cabelo": "#6e4a2c",
+   "cadeira": "#5b7a8c",
+   "sentado": "agentes/qa/sentado",
+   "pe": {
+    "NE": "agentes/qa/pe-NE",
+    "SE": "agentes/qa/pe-SE",
+    "SO": "agentes/qa/pe-SO",
+    "NO": "agentes/qa/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/qa/anda-NE-1",
+     "agentes/qa/anda-NE-2",
+     "agentes/qa/anda-NE-3",
+     "agentes/qa/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/qa/anda-SE-1",
+     "agentes/qa/anda-SE-2",
+     "agentes/qa/anda-SE-3",
+     "agentes/qa/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/qa/anda-SO-1",
+     "agentes/qa/anda-SO-2",
+     "agentes/qa/anda-SO-3",
+     "agentes/qa/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/qa/anda-NO-1",
+     "agentes/qa/anda-NO-2",
+     "agentes/qa/anda-NO-3",
+     "agentes/qa/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/qa/cadeira-costas",
+   "cadeiraFrente": "agentes/qa/cadeira-frente"
+  },
+  "seguranca": {
+   "nome": "Segurança e Privacidade",
+   "roupa": "#a85a4e",
+   "pele": "#e0ac69",
+   "cabelo": "#111827",
+   "cadeira": "#374151",
+   "sentado": "agentes/seguranca/sentado",
+   "pe": {
+    "NE": "agentes/seguranca/pe-NE",
+    "SE": "agentes/seguranca/pe-SE",
+    "SO": "agentes/seguranca/pe-SO",
+    "NO": "agentes/seguranca/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/seguranca/anda-NE-1",
+     "agentes/seguranca/anda-NE-2",
+     "agentes/seguranca/anda-NE-3",
+     "agentes/seguranca/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/seguranca/anda-SE-1",
+     "agentes/seguranca/anda-SE-2",
+     "agentes/seguranca/anda-SE-3",
+     "agentes/seguranca/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/seguranca/anda-SO-1",
+     "agentes/seguranca/anda-SO-2",
+     "agentes/seguranca/anda-SO-3",
+     "agentes/seguranca/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/seguranca/anda-NO-1",
+     "agentes/seguranca/anda-NO-2",
+     "agentes/seguranca/anda-NO-3",
+     "agentes/seguranca/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/seguranca/cadeira-costas",
+   "cadeiraFrente": "agentes/seguranca/cadeira-frente"
+  },
+  "revisor": {
+   "nome": "Revisor de Código",
+   "roupa": "#7d8a96",
+   "pele": "#c68642",
+   "cabelo": "#374151",
+   "cadeira": "#7a5a96",
+   "sentado": "agentes/revisor/sentado",
+   "pe": {
+    "NE": "agentes/revisor/pe-NE",
+    "SE": "agentes/revisor/pe-SE",
+    "SO": "agentes/revisor/pe-SO",
+    "NO": "agentes/revisor/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/revisor/anda-NE-1",
+     "agentes/revisor/anda-NE-2",
+     "agentes/revisor/anda-NE-3",
+     "agentes/revisor/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/revisor/anda-SE-1",
+     "agentes/revisor/anda-SE-2",
+     "agentes/revisor/anda-SE-3",
+     "agentes/revisor/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/revisor/anda-SO-1",
+     "agentes/revisor/anda-SO-2",
+     "agentes/revisor/anda-SO-3",
+     "agentes/revisor/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/revisor/anda-NO-1",
+     "agentes/revisor/anda-NO-2",
+     "agentes/revisor/anda-NO-3",
+     "agentes/revisor/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/revisor/cadeira-costas",
+   "cadeiraFrente": "agentes/revisor/cadeira-frente"
+  },
+  "devops": {
+   "nome": "DevOps",
+   "roupa": "#6a9a5e",
+   "pele": "#f1c27d",
+   "cabelo": "#14532d",
+   "cadeira": "#a85a4e",
+   "sentado": "agentes/devops/sentado",
+   "pe": {
+    "NE": "agentes/devops/pe-NE",
+    "SE": "agentes/devops/pe-SE",
+    "SO": "agentes/devops/pe-SO",
+    "NO": "agentes/devops/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/devops/anda-NE-1",
+     "agentes/devops/anda-NE-2",
+     "agentes/devops/anda-NE-3",
+     "agentes/devops/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/devops/anda-SE-1",
+     "agentes/devops/anda-SE-2",
+     "agentes/devops/anda-SE-3",
+     "agentes/devops/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/devops/anda-SO-1",
+     "agentes/devops/anda-SO-2",
+     "agentes/devops/anda-SO-3",
+     "agentes/devops/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/devops/anda-NO-1",
+     "agentes/devops/anda-NO-2",
+     "agentes/devops/anda-NO-3",
+     "agentes/devops/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/devops/cadeira-costas",
+   "cadeiraFrente": "agentes/devops/cadeira-frente"
+  },
+  "documentacao": {
+   "nome": "Documentação",
+   "roupa": "#9a6a96",
+   "pele": "#ffdbac",
+   "cabelo": "#5b3a5e",
+   "cadeira": "#2f7a6e",
+   "sentado": "agentes/documentacao/sentado",
+   "pe": {
+    "NE": "agentes/documentacao/pe-NE",
+    "SE": "agentes/documentacao/pe-SE",
+    "SO": "agentes/documentacao/pe-SO",
+    "NO": "agentes/documentacao/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/documentacao/anda-NE-1",
+     "agentes/documentacao/anda-NE-2",
+     "agentes/documentacao/anda-NE-3",
+     "agentes/documentacao/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/documentacao/anda-SE-1",
+     "agentes/documentacao/anda-SE-2",
+     "agentes/documentacao/anda-SE-3",
+     "agentes/documentacao/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/documentacao/anda-SO-1",
+     "agentes/documentacao/anda-SO-2",
+     "agentes/documentacao/anda-SO-3",
+     "agentes/documentacao/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/documentacao/anda-NO-1",
+     "agentes/documentacao/anda-NO-2",
+     "agentes/documentacao/anda-NO-3",
+     "agentes/documentacao/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/documentacao/cadeira-costas",
+   "cadeiraFrente": "agentes/documentacao/cadeira-frente"
+  },
+  "verificar-entrega": {
+   "nome": "Verificar Entrega",
+   "roupa": "#b08a8a",
+   "pele": "#8d5524",
+   "cabelo": "#111827",
+   "cadeira": "#4a6fa5",
+   "sentado": "agentes/verificar-entrega/sentado",
+   "pe": {
+    "NE": "agentes/verificar-entrega/pe-NE",
+    "SE": "agentes/verificar-entrega/pe-SE",
+    "SO": "agentes/verificar-entrega/pe-SO",
+    "NO": "agentes/verificar-entrega/pe-NO"
+   },
+   "anda": {
+    "NE": [
+     "agentes/verificar-entrega/anda-NE-1",
+     "agentes/verificar-entrega/anda-NE-2",
+     "agentes/verificar-entrega/anda-NE-3",
+     "agentes/verificar-entrega/anda-NE-4"
+    ],
+    "SE": [
+     "agentes/verificar-entrega/anda-SE-1",
+     "agentes/verificar-entrega/anda-SE-2",
+     "agentes/verificar-entrega/anda-SE-3",
+     "agentes/verificar-entrega/anda-SE-4"
+    ],
+    "SO": [
+     "agentes/verificar-entrega/anda-SO-1",
+     "agentes/verificar-entrega/anda-SO-2",
+     "agentes/verificar-entrega/anda-SO-3",
+     "agentes/verificar-entrega/anda-SO-4"
+    ],
+    "NO": [
+     "agentes/verificar-entrega/anda-NO-1",
+     "agentes/verificar-entrega/anda-NO-2",
+     "agentes/verificar-entrega/anda-NO-3",
+     "agentes/verificar-entrega/anda-NO-4"
+    ]
+   },
+   "cadeiraCostas": "agentes/verificar-entrega/cadeira-costas",
+   "cadeiraFrente": "agentes/verificar-entrega/cadeira-frente"
+  }
+ },
+ "extras": [
+  "extras/alerta-bloqueado",
+  "extras/bancada-cafe",
+  "extras/cadeira-reuniao-costas",
+  "extras/cadeira-reuniao-frente",
+  "extras/cafeteira",
+  "extras/estante",
+  "extras/mesa-cafe",
+  "extras/mesa-direcao",
+  "extras/mesa-reuniao",
+  "extras/piso-claro",
+  "extras/piso-corredor",
+  "extras/piso-escuro",
+  "extras/planta-chao",
+  "extras/poltrona",
+  "extras/sofa",
+  "extras/whiteboard"
+ ]
+}
