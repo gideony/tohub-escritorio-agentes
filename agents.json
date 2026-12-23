@@ -1,7 +1,7 @@
 {
   "agents": [
     {
-      "color": "#f59e0b",
+      "color": "#b98a3e",
       "hair": "#2b2118",
       "hairStyle": "curly",
       "id": "orquestrador",
@@ -12,7 +12,7 @@
       "task": "Coordenando as frentes da equipe"
     },
     {
-      "color": "#38bdf8",
+      "color": "#5b8fa8",
       "hair": "#5b3a1e",
       "hairStyle": "long",
       "id": "requisitos",
@@ -23,7 +23,7 @@
       "task": "Aguardando revisão dos critérios"
     },
     {
-      "color": "#a78bfa",
+      "color": "#7d7396",
       "hair": "#111827",
       "hairStyle": "short",
       "id": "arquiteto",
@@ -34,8 +34,8 @@
       "task": "Desenhando a arquitetura do módulo"
     },
     {
-      "color": "#f472b6",
-      "hair": "#ec4899",
+      "color": "#a86a7d",
+      "hair": "#7a4a5e",
       "hairStyle": "long",
       "id": "design-ux",
       "name": "Design / UX",
@@ -45,7 +45,7 @@
       "task": "Nova tela aprovada"
     },
     {
-      "color": "#34d399",
+      "color": "#5d8a6a",
       "hair": "#1f2937",
       "hairStyle": "bun",
       "id": "banco-dados",
@@ -56,7 +56,7 @@
       "task": ""
     },
     {
-      "color": "#60a5fa",
+      "color": "#5d7d9c",
       "hair": "#111827",
       "hairStyle": "spiky",
       "id": "back-end",
@@ -67,8 +67,8 @@
       "task": "Implementando a função do servidor"
     },
     {
-      "color": "#fb923c",
-      "hair": "#b45309",
+      "color": "#b07a4e",
+      "hair": "#6b4423",
       "hairStyle": "curly",
       "id": "front-end",
       "name": "Front-end",
@@ -78,8 +78,8 @@
       "task": "Montando os componentes da tela"
     },
     {
-      "color": "#2dd4bf",
-      "hair": "#0f766e",
+      "color": "#4e8a84",
+      "hair": "#2f4f4a",
       "hairStyle": "long",
       "id": "tempo-real",
       "name": "Tempo Real e Chat",
@@ -89,8 +89,8 @@
       "task": ""
     },
     {
-      "color": "#facc15",
-      "hair": "#7c2d12",
+      "color": "#a89a4e",
+      "hair": "#6e4a2c",
       "hairStyle": "short",
       "id": "qa",
       "name": "QA / Testes",
@@ -100,7 +100,7 @@
       "task": "Aguardando a entrega para testar"
     },
     {
-      "color": "#f87171",
+      "color": "#a85a4e",
       "hair": "#111827",
       "hairStyle": "bun",
       "id": "seguranca",
@@ -111,7 +111,7 @@
       "task": "Bloqueado: aguardando definição de permissão"
     },
     {
-      "color": "#94a3b8",
+      "color": "#7d8a96",
       "hair": "#374151",
       "hairStyle": "short",
       "id": "revisor",
@@ -122,7 +122,7 @@
       "task": "Revisando o diff da entrega"
     },
     {
-      "color": "#4ade80",
+      "color": "#6a9a5e",
       "hair": "#14532d",
       "hairStyle": "cap",
       "id": "devops",
@@ -133,8 +133,8 @@
       "task": "Preparando o ambiente de deploy"
     },
     {
-      "color": "#e879f9",
-      "hair": "#86198f",
+      "color": "#9a6a96",
+      "hair": "#5b3a5e",
       "hairStyle": "long",
       "id": "documentacao",
       "name": "Documentação",
@@ -144,7 +144,7 @@
       "task": "Changelog publicado"
     },
     {
-      "color": "#fda4af",
+      "color": "#b08a8a",
       "hair": "#111827",
       "hairStyle": "curly",
       "id": "verificar-entrega",

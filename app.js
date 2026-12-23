@@ -1,14 +1,16 @@
 "use strict";
-/* Escritório dos Agentes — aplicação standalone, sem dependências.
-   Arte 100% original desenhada em código (SVG). Dados em agents.json,
-   alterações locais salvas no localStorage do navegador. */
+/* Escritório dos Agentes v3 — aplicação standalone, sem dependências.
+   Andar aberto único em pixel-art isométrico 2:1, arte 100% original
+   desenhada em código (SVG). Dados em agents.json; alterações locais
+   salvas no localStorage do navegador. Nada é simulado: os status só
+   mudam quando o usuário muda. */
 
 const STATUSES = {
-  trabalhando: { label: "Trabalhando", color: "#38bdf8", room: "Desenvolvimento" },
-  aguardando:  { label: "Aguardando revisão", color: "#facc15", room: "Revisão / QA" },
-  bloqueado:   { label: "Bloqueado", color: "#ef4444", room: "Reunião" },
-  concluido:   { label: "Concluído", color: "#4ade80", room: "Café" },
-  livre:       { label: "Livre", color: "#c084fc", room: "Café" },
+  trabalhando: { label: "Trabalhando", short: "Trabalhando", color: "#57c46a", place: "na própria mesa" },
+  aguardando:  { label: "Aguardando revisão", short: "Aguardando", color: "#e0a83c", place: "junto ao whiteboard" },
+  bloqueado:   { label: "Bloqueado", short: "Bloqueado", color: "#e05a4e", place: "perto da coordenação" },
+  concluido:   { label: "Concluído", short: "Concluído", color: "#4fb3bf", place: "no canto café" },
+  livre:       { label: "Livre", short: "Livre", color: "#93a3b5", place: "no canto café" },
 };
 const SHORT = {
   "orquestrador":"Orquestrador","requisitos":"Requisitos","arquiteto":"Arquiteto",
@@ -17,23 +19,50 @@ const SHORT = {
   "seguranca":"Segurança","revisor":"Revisor","devops":"DevOps",
   "documentacao":"Documentação","verificar-entrega":"Verif. Entrega",
 };
+const SHORT_MOBILE = {
+  "orquestrador":"Orquestr.","requisitos":"Requis.","arquiteto":"Arquit.",
+  "design-ux":"Design","banco-dados":"Banco","back-end":"Back-end",
+  "front-end":"Front","tempo-real":"T. Real","qa":"QA",
+  "seguranca":"Segur.","revisor":"Revisor","devops":"DevOps",
+  "documentacao":"Docum.","verificar-entrega":"Entrega",
+};
+/* celular estreito (≤480px): HUD compacto, diálogo recolhido e cena
+   enquadrada pela largura útil; desktop/tablet seguem como estavam */
+const isMobileViewport = () => {
+  const stage = document.querySelector("#stage");
+  return !!stage && stage.clientWidth > 0 && stage.clientWidth <= 480;
+};
+let wasMobileViewport = false;
 const LS_KEY = "escritorio-dos-agentes:v1";
 let agents = [];
 let moves = [];
 let zoom = 1, panX = 0, panY = 0;
-/* Caminhada natural (estilo Habbo): posicao visual persistente por agente,
-   caminho calculado sobre o piso e animado passo a passo. Sem pulo. */
-const positions = {};   // id -> {x, y} onde o personagem esta agora
-const facing = {};      // id -> 1 (direita) | -1 (esquerda)
-const walks = {};       // id -> {pts, seg, dist, speed, target}
+let selectedId = null;
+let panelMode = "default"; // default | agent | dispatch | team | moves | help | settings
+const positions = {};   // id -> {a, b} onde o personagem está agora (grade)
+const facing = {};      // id -> 1 (direita) | -1 (esquerda) ao andar
+const walks = {};       // id -> {pts, seg, speed, view}
+const agentNodes = {};
+const plateNodes = {};
+let lastSortAt = 0;
 let layout = {};        // id -> destino/pose do status atual
+let prevSlots = {};     // id -> chave do lugar ocupado (estabilidade)
 let walkRaf = null, walkLast = 0;
 const reducedMotion = () =>
   window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const OUT = "#17203f"; // contorno escuro do pixel art
+const OUT = "#1d2733"; // contorno universal do pixel art
+
+/* ================= projeção isométrica 2:1 =================
+   Grade: a = eixo sudeste (desce p/ direita), b = eixo sudoeste
+   (desce p/ esquerda). Tile 72x36. Andar de 23 x 17 lajotas. */
+const GA = 23, GB = 17, TW = 72, TH = 36;
+const OX = 660, OY = 132;               // vértice norte do piso
+const VW = 1536, VH = 920;              // viewBox
+const iso = (a, b) => ({ x: OX + (a - b) * TW / 2, y: OY + (a + b) * TH / 2 });
+const depthOf = (a, b) => a + b;
 
 /* ================= estado ================= */
 async function loadState() {
@@ -44,11 +73,16 @@ async function loadState() {
     const saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
     if (saved && Array.isArray(saved.agents)) {
       const byId = Object.fromEntries(saved.agents.map((a) => [a.id, a]));
-      agents = agents.map((a) => byId[a.id] ? { ...a, status: byId[a.id].status, task: byId[a.id].task } : a);
+      agents = agents.map((a) => {
+        const s = byId[a.id];
+        if (!s || !STATUSES[s.status]) return a;
+        return { ...a, status: s.status,
+                 task: typeof s.task === "string" ? s.task : a.task };
+      });
       moves = Array.isArray(saved.moves) ? saved.moves : [];
     }
   } catch (e) { /* localStorage indisponível: segue com agents.json */ }
-  if (!moves.length) moves = [{ at: Date.now(), text: "Escritório aberto: a equipe chegou e está nas mesas." }];
+  if (!moves.length) moves = [{ at: Date.now(), text: "Escritório aberto: a equipe está no andar." }];
 }
 function saveState() {
   try {
@@ -82,794 +116,930 @@ function toast(msg) {
 }
 
 /* ================= helpers de desenho ================= */
-const P = (pts) => pts.map((p) => p.join(",")).join(" ");
+const P = (pts) => pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 function poly(pts, fill, extra = "") {
-  return `<polygon points="${P(pts)}" fill="${fill}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round" ${extra}/>`;
+  return `<polygon points="${P(pts)}" fill="${fill}" stroke="${OUT}" stroke-width="2" stroke-linejoin="miter" ${extra}/>`;
 }
-function shade(hex, f) { // f<1 escurece, f>1 clareia
+const R = (x, y, w, h, fill, extra = "") =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
+function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
     .map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
   return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
-/* caixa isométrica: topo em paralelogramo, face frontal e lateral */
-function isoBox(x, y, w, d, h, top, front, side) {
-  const s = d * 0.55;
-  return poly([[x, y + s], [x + s, y], [x + w, y], [x + w - s, y + s]], top) +
-    poly([[x, y + s], [x + w - s, y + s], [x + w - s, y + s + h], [x, y + s + h]], front) +
-    poly([[x + w - s, y + s], [x + w, y], [x + w, y + h], [x + w - s, y + s + h]], side);
+function mix(hex1, hex2, t) {
+  const a = parseInt(hex1.slice(1), 16), b = parseInt(hex2.slice(1), 16);
+  const c = [16, 8, 0].map((s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
-function shadow(x, y, rx, ry = rx * 0.32, op = 0.28) {
-  return `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#0a1030" opacity="${op}"/>`;
+/* caixa isométrica na grade: canto (a,b), largura w (eixo a), profundidade
+   d (eixo b), altura h em px verticais. Luz do NO: topo claro, face SO
+   média, face SE escura. */
+function isoBox(a, b, w, d, h, top, sw, se, z = 0) {
+  const c1 = iso(a, b), c2 = iso(a + w, b), c3 = iso(a + w, b + d), c4 = iso(a, b + d);
+  const up = (p) => ({ x: p.x, y: p.y - z - h });
+  const dn = (p) => ({ x: p.x, y: p.y - z });
+  return poly([dn(c4), dn(c3), up(c3), up(c4)], sw) +
+         poly([dn(c2), dn(c3), up(c3), up(c2)], se) +
+         poly([up(c1), up(c2), up(c3), up(c4)], top);
 }
-function plant(x, y, s = 1) {
-  const leaves = [[0,-46,15],[-17,-34,12],[17,-36,12],[-9,-55,11],[10,-57,11],[0,-66,10],[-24,-20,9],[24,-22,9]]
-    .map(([dx, dy, r]) => `<circle cx="${x + dx * s}" cy="${y + dy * s}" r="${r * s}" fill="#22a35a" stroke="${OUT}" stroke-width="2.4"/>`).join("");
-  const hi = [[-6,-52],[8,-44],[-14,-30]].map(([dx, dy]) =>
-    `<circle cx="${x + dx * s}" cy="${y + dy * s}" r="${4.5 * s}" fill="#4ade80"/>`).join("");
-  return `${shadow(x, y + 16 * s, 24 * s)}${leaves}${hi}
-    <path d="M${x - 15 * s} ${y - 12 * s} h${30 * s} l${-5 * s} ${26 * s} h${-20 * s} Z" fill="#b45309" stroke="${OUT}" stroke-width="2.6" stroke-linejoin="round"/>
-    <rect x="${x - 17 * s}" y="${y - 17 * s}" width="${34 * s}" height="${9 * s}" rx="3" fill="#d97706" stroke="${OUT}" stroke-width="2.4"/>`;
+/* painel vertical ao longo de um segmento da grade (divisória, parede) */
+function isoWall(a1, b1, a2, b2, h, fill, cap) {
+  const p1 = iso(a1, b1), p2 = iso(a2, b2);
+  const t1 = { x: p1.x, y: p1.y - h }, t2 = { x: p2.x, y: p2.y - h };
+  return poly([p1, p2, t2, t1], fill) +
+    `<line x1="${t1.x}" y1="${t1.y}" x2="${t2.x}" y2="${t2.y}" stroke="${cap || fill}" stroke-width="5"/>` +
+    `<line x1="${t1.x}" y1="${t1.y}" x2="${t2.x}" y2="${t2.y}" stroke="${OUT}" stroke-width="1.6"/>`;
 }
-function shelf(x, y, w = 104, h = 150, frame = "#7c4a2d") {
-  let books = "";
-  const cols = ["#ef4444","#f59e0b","#22c55e","#3b82f6","#a855f7","#ec4899","#14b8a6","#facc15"];
-  for (let row = 0; row < 3; row++) {
-    let bx = x + 9;
-    const by = y + 16 + row * (h / 3);
-    while (bx < x + w - 18) {
-      const bw = 9 + ((bx * 7 + row * 13) % 7);
-      books += `<rect x="${bx}" y="${by}" width="${bw}" height="${h / 3 - 20}" rx="2" fill="${cols[(bx + row) % cols.length]}" stroke="${OUT}" stroke-width="1.8"/>`;
-      bx += bw + 3;
-    }
-    books += `<rect x="${x + 5}" y="${by + h / 3 - 18}" width="${w - 10}" height="7" fill="${shade(frame, 0.75)}"/>`;
+function shadowAt(a, b, rx, op = 0.26) {
+  const p = iso(a, b);
+  return `<ellipse cx="${p.x}" cy="${p.y + 3}" rx="${rx}" ry="${rx * 0.34}" fill="#141c28" opacity="${op}"/>`;
+}
+/* transform de plano vertical: origem na grade, eixo u = "a" ou "b",
+   coordenadas locais (u em px ao longo do eixo, v em px para cima) */
+function planeMatrix(a, b, axis, z = 0) {
+  const p = iso(a, b);
+  const u = axis === "a" ? { x: 0.894, y: 0.447 } : { x: -0.894, y: 0.447 };
+  return `matrix(${u.x} ${u.y} 0 -1 ${p.x.toFixed(1)} ${(p.y - z).toFixed(1)})`;
+}
+function mug(x, y, color = "#e8e2d4", s = 1) {
+  return `<g><path class="steam" d="M${x - 2 * s} ${y - 10 * s} q${2.4 * s} ${-4 * s} 0 ${-8 * s}" stroke="#d8d2c4" stroke-width="${1.8 * s}" fill="none"/>
+    <path class="steam" style="animation-delay:.7s" d="M${x + 3 * s} ${y - 10 * s} q${-2.4 * s} ${-4 * s} 0 ${-8 * s}" stroke="#d8d2c4" stroke-width="${1.6 * s}" fill="none"/>
+    ${R(x - 6 * s, y - 8 * s, 12 * s, 10 * s, color, `stroke="${OUT}" stroke-width="${1.8 * s}"`)}
+    ${R(x - 6 * s, y - 8 * s, 12 * s, 2.6 * s, "#4a3220")}
+    <path d="M${x + 6 * s} ${y - 5 * s} h${4.4 * s} v${5 * s} h${-4.4 * s}" fill="none" stroke="${OUT}" stroke-width="${1.9 * s}"/></g>`;
+}
+function plant(a, b, s = 1) {
+  const p = iso(a, b);
+  const leaf = (dx, dy, w, h, fill, flip = 1) =>
+    `<polygon points="${p.x + dx * s},${p.y + dy * s} ${p.x + (dx + flip * w) * s},${p.y + (dy - h * 0.55) * s} ${p.x + (dx + flip * w * 0.35) * s},${p.y + (dy - h) * s} ${p.x + (dx - flip * 3) * s},${p.y + (dy - h * 0.4) * s}" fill="${fill}" stroke="${OUT}" stroke-width="1.8"/>`;
+  return `${shadowAt(a, b, 17 * s)}
+    ${leaf(0, -10, 10, 40, "#4e7a52")}${leaf(-3, -9, 18, 31, "#63915f", -1)}
+    ${leaf(4, -9, 18, 34, "#42684a")}${leaf(-1, -12, 12, 45, "#557f57", -1)}
+    ${leaf(2, -11, 11, 48, "#4e7a52")}
+    <polygon points="${p.x - 11 * s},${p.y - 10 * s} ${p.x + 11 * s},${p.y - 10 * s} ${p.x + 8 * s},${p.y + 11 * s} ${p.x - 8 * s},${p.y + 11 * s}" fill="#8a5a44" stroke="${OUT}" stroke-width="2"/>
+    ${R(p.x - 12.5 * s, p.y - 14 * s, 25 * s, 6 * s, "#744a36", `stroke="${OUT}" stroke-width="1.8"`)}`;
+}
+/* arquivo/gaveteiro cinza-azulado */
+function cabinet(a, b, w = 0.85, d = 0.7, h = 52) {
+  let drawers = "";
+  const rows = Math.max(2, Math.round(h / 17));
+  for (let i = 0; i < rows; i++) {
+    const z = 6 + i * ((h - 10) / rows);
+    const p1 = iso(a + w, b + 0.09), p2 = iso(a + w, b + d - 0.09);
+    drawers += `<line x1="${p1.x}" y1="${p1.y - z}" x2="${p2.x}" y2="${p2.y - z}" stroke="#5d6a76" stroke-width="1.8"/>`;
+    const m = iso(a + w, b + d / 2);
+    drawers += R(m.x - 6, m.y - z - 9, 12, 2.6, "#4a5560");
   }
-  return `${shadow(x + w / 2, y + h + 6, w * 0.55)}
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${frame}" stroke="${OUT}" stroke-width="3"/>
-    <rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${h - 12}" rx="4" fill="#3f2a1a"/>${books}`;
+  return shadowAt(a + w / 2, b + d / 2, 30) +
+    isoBox(a, b, w, d, h, "#9fabb7", "#8b98a5", "#788695") + drawers;
 }
-function whiteboard(x, y, w, h, kind = "chart") {
+/* torre de PC com LED */
+function cpuTower(a, b, seed = 0) {
+  const p = iso(a + 0.34, b + 0.2);
+  return isoBox(a, b, 0.34, 0.62, 34, "#9fabb7", "#8b98a5", "#6d7a87") +
+    `<rect class="led-blink" style="animation-delay:${(seed % 5) * 0.37}s" x="${p.x - 2}" y="${p.y - 28}" width="4" height="4" fill="#57c46a"/>` +
+    R(p.x - 2, p.y - 20, 4, 3, "#39424f") + R(p.x - 2, p.y - 14, 4, 3, "#39424f");
+}
+
+/* ================= postos e zonas =================
+   Cada agente tem a própria mesa (14 postos). O status define onde ele
+   fica: trabalhando na mesa, aguardando no whiteboard, bloqueado perto
+   da coordenação/reunião, concluído/livre no canto café. */
+const Facing = { NO: { da: -1, db: 0 }, SE: { da: 1, db: 0 }, SO: { da: 0, db: 1 }, NE: { da: 0, db: -1 } };
+const POSTS = {
+  "orquestrador":      { a: 2.5,  b: 12.5, facing: "SE", monitors: 1, director: true },
+  "requisitos":        { a: 3,    b: 1.5,  facing: "NO", monitors: 1 },
+  "arquiteto":         { a: 5.5,  b: 1.5,  facing: "NO", monitors: 2 },
+  "design-ux":         { a: 5,    b: 4.5,  facing: "NO", monitors: 2, light: true },
+  "back-end":          { a: 7,    b: 4.5,  facing: "NO", monitors: 3 },
+  "front-end":         { a: 19,   b: 1.5,  facing: "NO", monitors: 2 },
+  "tempo-real":        { a: 21.5, b: 3.5,  facing: "NO", monitors: 2 },
+  "qa":                { a: 19,   b: 5,    facing: "SO", monitors: 2 },
+  "banco-dados":       { a: 11.5, b: 9,    facing: "SE", monitors: 2 },
+  "seguranca":         { a: 14,   b: 9,    facing: "SE", monitors: 2 },
+  "revisor":           { a: 12,   b: 12.5, facing: "SE", monitors: 1 },
+  "devops":            { a: 16.5, b: 10.5, facing: "SE", monitors: 2 },
+  "documentacao":      { a: 17,   b: 13,   facing: "SE", monitors: 1, light: true },
+  "verificar-entrega": { a: 14.5, b: 13,   facing: "SE", monitors: 1 },
+};
+function chairSpot(post) {
+  const f = Facing[post.facing];
+  const back = post.director ? 1.25 : 0.95;
+  return { a: post.a - f.da * back, b: post.b - f.db * back };
+}
+/* retângulo da mesa na grade */
+function deskRect(post) {
+  if (post.director) return { a: post.a - 0.65, b: post.b - 1.35, w: 1.3, d: 2.7 };
+  const f = Facing[post.facing];
+  if (f.da !== 0) return { a: post.a - 0.55, b: post.b - 1.05, w: 1.1, d: 2.1 };
+  return { a: post.a - 1.05, b: post.b - 0.55, w: 2.1, d: 1.1 };
+}
+const DESK_H = 34, PART_H = 52, WALL_H = 62;
+
+/* monitor em plano vertical; tela visível quando o normal aponta p/ o sul */
+function monitorAt(a, b, facing, seed = 0, light = false, z = DESK_H) {
+  const f = Facing[facing];
+  // largura do monitor corre no eixo perpendicular ao olhar
+  const axis = f.da !== 0 ? "b" : "a";
+  const screenVisible = facing === "NO" || facing === "NE";
+  const w = 42, h = 29;
   let inner = "";
-  if (kind === "chart") {
-    inner = [0.45, 0.75, 0.55, 0.95].map((v, i) =>
-      `<rect x="${x + 18 + i * ((w - 36) / 4)}" y="${y + h - 16 - v * (h - 44)}" width="${(w - 36) / 4 - 9}" height="${v * (h - 44)}" rx="3" fill="${["#38bdf8","#a855f7","#f472b6","#22c55e"][i]}"/>`).join("") +
-      `<polyline points="${x + 22},${y + h - 34} ${x + w * 0.4},${y + 34} ${x + w * 0.66},${y + 44} ${x + w - 22},${y + 20}" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>`;
-  } else if (kind === "list") {
-    inner = [0, 1, 2, 3].map((i) =>
-      `<rect x="${x + 16}" y="${y + 18 + i * ((h - 30) / 4)}" width="15" height="15" rx="3" fill="#fff" stroke="${OUT}" stroke-width="2"/>
-       <path d="M${x + 19} ${y + 25 + i * ((h - 30) / 4)} l4 4 l7 -8" stroke="#22c55e" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-       <rect x="${x + 40}" y="${y + 22 + i * ((h - 30) / 4)}" width="${w - 62 - (i % 2) * 22}" height="8" rx="4" fill="#cbd5e1"/>`).join("");
-  } else { // bug
-    inner = `<circle cx="${x + w / 2}" cy="${y + h / 2}" r="${Math.min(w, h) * 0.3}" fill="#ef4444" stroke="${OUT}" stroke-width="3"/>
-      <line x1="${x + w / 2}" y1="${y + h / 2 - Math.min(w, h) * 0.3}" x2="${x + w / 2}" y2="${y + h / 2 + Math.min(w, h) * 0.3}" stroke="#7f1d1d" stroke-width="4"/>
-      ${[-1, 1].map((s) => [0, 1, 2].map((i) =>
-        `<line x1="${x + w / 2 + s * Math.min(w, h) * 0.28}" y1="${y + h / 2 - 14 + i * 15}" x2="${x + w / 2 + s * (Math.min(w, h) * 0.28 + 20)}" y2="${y + h / 2 - 24 + i * 17}" stroke="${OUT}" stroke-width="4" stroke-linecap="round"/>`).join("")).join("")}`;
+  if (screenVisible) {
+    if (light) {
+      inner = R(-w / 2, 4, w, h, "#d8d5c8", `stroke="${OUT}" stroke-width="2.4"`) +
+        R(-w / 2 + 5, 9, 16, 12, "#8fa3b0") + R(-w / 2 + 25, 9, 15, 5, "#b08968") +
+        R(-w / 2 + 25, 17, 12, 4, "#9aa3ad") + R(-w / 2 + 5, 25, 34, 4, "#b9b2a2") +
+        R(-w / 2 + 5, 31, 24, 3.4, "#c4bda9");
+    } else {
+      let lines = "";
+      const cols = ["#7fb069", "#c9d1a3", "#6fa8a0", "#7fb069"];
+      for (let i = 0; i < 5; i++) {
+        const indent = ((i + seed) % 3) * 6;
+        const lw = 16 + ((i * 13 + seed * 7) % 18);
+        lines += `<g class="code-line" style="animation-delay:${((i + seed) % 5) * 0.9}s">` +
+          R(-w / 2 + 5 + indent, 9 + i * 5.2, lw, 2.6, cols[(i + seed) % cols.length]) + `</g>`;
+      }
+      inner = R(-w / 2, 4, w, h, "#1c232f", `stroke="${OUT}" stroke-width="2.4"`) +
+        R(-w / 2 + 3, 7, w - 6, h - 6, "#1e332b") + lines +
+        R(-w / 2 + 5, 9 + 5 * 5.2, 5, 4, "#7fb069", 'class="cursor-blink"');
+    }
+  } else {
+    inner = R(-w / 2, 4, w, h, "#232b36", `stroke="${OUT}" stroke-width="2.4"`) +
+      R(-w / 2 + 4, 8, w - 8, h - 8, "#2c3644") +
+      [0, 1, 2].map((i) => R(-13, 13 + i * 6, 26, 2.4, "#1c232f")).join("") +
+      `<rect class="led-blink" style="animation-delay:${(seed % 4) * 0.5}s" x="${w / 2 - 9}" y="8" width="3.6" height="3.6" fill="#57c46a"/>`;
   }
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#f8fafc" stroke="${OUT}" stroke-width="3.4"/>
-    <rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" rx="5" fill="#eef4ff"/>${inner}`;
+  inner += R(-3, 0, 6, 5, "#2c3644") + R(-13, -2.4, 26, 2.6, "#1c232f");
+  // origem no centro da base; desloca p/ a borda da mesa do lado do olhar
+  const oa = a + f.da * 0.28, ob = b + f.db * 0.28;
+  return `<g transform="${planeMatrix(oa, ob, axis, z)}">${inner}</g>`;
 }
-function poster(x, y, w, h, bg, glyph, glyphColor = "#fff") {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${bg}" stroke="${OUT}" stroke-width="3"/>
-    <text x="${x + w / 2}" y="${y + h / 2 + h * 0.16}" text-anchor="middle" font-size="${h * 0.42}" font-weight="900" fill="${glyphColor}" font-family="monospace">${glyph}</text>`;
+function keyboardAt(post) {
+  const f = Facing[post.facing];
+  const a = post.a - f.da * 0.18, b = post.b - f.db * 0.18;
+  if (f.da !== 0) return isoBox(a - 0.16, b - 0.42, 0.32, 0.84, 3, "#39424f", "#2c3644", "#232b36", DESK_H);
+  return isoBox(a - 0.42, b - 0.16, 0.84, 0.32, 3, "#39424f", "#2c3644", "#232b36", DESK_H);
 }
-function wallClock(x, y, r = 27) {
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff7e0" stroke="#92400e" stroke-width="6"/>
-    <circle cx="${x}" cy="${y}" r="${r - 7}" fill="none" stroke="#fde68a" stroke-width="2"/>
-    <line x1="${x}" y1="${y}" x2="${x}" y2="${y - r + 13}" stroke="#1f2937" stroke-width="4.5" stroke-linecap="round"/>
-    <line x1="${x}" y1="${y}" x2="${x + r - 15}" y2="${y + 5}" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="${x}" cy="${y}" r="4" fill="#b45309"/>`;
+function paperAt(a, b, z = DESK_H) {
+  const p = iso(a, b);
+  return `<g transform="translate(${p.x} ${p.y - z})"><polygon points="-13,2 0,-4 15,3 2,9" fill="#e8e2d4" stroke="${OUT}" stroke-width="1.8"/>
+    <line x1="-6" y1="1" x2="7" y2="4.4" stroke="#9aa3ad" stroke-width="1.8"/>
+    <line x1="-3" y1="4" x2="8" y2="6.6" stroke="#9aa3ad" stroke-width="1.8"/></g>`;
 }
-function waterCooler(x, y) {
-  return `${shadow(x, y + 66, 30)}
-    <rect x="${x - 17}" y="${y - 58}" width="34" height="44" rx="12" fill="#7dd3fc" stroke="${OUT}" stroke-width="3"/>
-    <rect x="${x - 17}" y="${y - 44}" width="34" height="9" fill="#38bdf8"/>
-    <rect x="${x - 23}" y="${y - 16}" width="46" height="80" rx="7" fill="#e2e8f0" stroke="${OUT}" stroke-width="3"/>
-    <rect x="${x - 14}" y="${y - 6}" width="28" height="26" rx="4" fill="#94a3b8" stroke="${OUT}" stroke-width="2.2"/>
-    <circle cx="${x - 7}" cy="${y + 5}" r="4" fill="#ef4444"/><circle cx="${x + 7}" cy="${y + 5}" r="4" fill="#3b82f6"/>
-    <rect x="${x - 12}" y="${y + 34}" width="24" height="20" rx="3" fill="#cbd5e1" stroke="${OUT}" stroke-width="2"/>`;
+/* cadeira giratória; encosto no lado oposto ao olhar */
+function officeChair(a, b, facing, executive = false) {
+  const p = iso(a, b);
+  const f = Facing[facing];
+  const bx = -f.da * 13 + f.db * 13, by = -f.da * 6.5 - f.db * 6.5; // deslocamento do encosto
+  const backH = executive ? 52 : 42, seatH = 21;
+  const col = executive ? "#2e3542" : "#333c49";
+  return `${shadowAt(a, b, 24)}
+    <path d="M${p.x - 16} ${p.y + 2} L${p.x} ${p.y - 6} L${p.x + 16} ${p.y + 2} M${p.x} ${p.y - 6} L${p.x} ${p.y + 7}" stroke="#222833" stroke-width="3.4" fill="none"/>
+    ${R(p.x - 19, p.y + 1, 6, 4.4, "#171d26")}${R(p.x + 13, p.y + 1, 6, 4.4, "#171d26")}${R(p.x - 3, p.y + 6, 6, 4.4, "#171d26")}
+    <line x1="${p.x}" y1="${p.y - 4}" x2="${p.x}" y2="${p.y - seatH + 4}" stroke="#222833" stroke-width="4.6"/>
+    <polygon points="${p.x - 19},${p.y - seatH + 6} ${p.x},${p.y - seatH - 4} ${p.x + 19},${p.y - seatH + 6} ${p.x},${p.y - seatH + 13}" fill="#3a4354" stroke="${OUT}" stroke-width="2"/>
+    <polygon points="${p.x - 19},${p.y - seatH + 6} ${p.x + 19},${p.y - seatH + 6} ${p.x + 19},${p.y - seatH + 12} ${p.x - 19},${p.y - seatH + 12}" fill="${col}" stroke="${OUT}" stroke-width="2"/>
+    <g transform="translate(${bx} ${by})">
+      <polygon points="${p.x - 16},${p.y - seatH + 8} ${p.x - 14},${p.y - backH} ${p.x + 14},${p.y - backH} ${p.x + 16},${p.y - seatH + 8}" fill="${col}" stroke="${OUT}" stroke-width="2.2"/>
+      <polygon points="${p.x - 11},${p.y - seatH + 4} ${p.x - 9.6},${p.y - backH + 5} ${p.x + 9.6},${p.y - backH + 5} ${p.x + 11},${p.y - seatH + 4}" fill="${shade(col, 1.22)}"/>
+      ${[0, 1, 2].map((i) => `<line x1="${p.x - 10}" y1="${p.y - backH + 13 + i * 9}" x2="${p.x + 10}" y2="${p.y - backH + 13 + i * 9}" stroke="${shade(col, 0.7)}" stroke-width="2"/>`).join("")}
+    </g>`;
 }
-function mug(x, y, color = "#f8fafc", s = 1) {
-  return `<g><path class="steam" d="M${x} ${y - 14 * s} q${4 * s} ${-6 * s} 0 ${-12 * s}" stroke="#e2e8f0" stroke-width="${2.6 * s}" fill="none" stroke-linecap="round"/>
-    <rect x="${x - 9 * s}" y="${y - 11 * s}" width="${18 * s}" height="${15 * s}" rx="${3.5 * s}" fill="${color}" stroke="${OUT}" stroke-width="${2.4 * s}"/>
-    <path d="M${x + 9 * s} ${y - 7 * s} q${9 * s} ${3 * s} 0 ${9 * s}" fill="none" stroke="${OUT}" stroke-width="${2.6 * s}"/></g>`;
+function visitorChair(a, b, facing) {
+  const p = iso(a, b);
+  const f = Facing[facing];
+  const bx = -f.da * 11 + f.db * 11, by = -f.da * 5.5 - f.db * 5.5;
+  return `${shadowAt(a, b, 20)}
+    <line x1="${p.x - 13}" y1="${p.y - 14}" x2="${p.x - 15}" y2="${p.y + 4}" stroke="#5d4630" stroke-width="3.6"/>
+    <line x1="${p.x + 13}" y1="${p.y - 14}" x2="${p.x + 15}" y2="${p.y + 4}" stroke="#5d4630" stroke-width="3.6"/>
+    <polygon points="${p.x - 17},${p.y - 15} ${p.x},${p.y - 23} ${p.x + 17},${p.y - 15} ${p.x},${p.y - 8}" fill="#b57e52" stroke="${OUT}" stroke-width="2"/>
+    <g transform="translate(${bx} ${by})">
+      <polygon points="${p.x - 14},${p.y - 14} ${p.x - 12},${p.y - 40} ${p.x + 12},${p.y - 40} ${p.x + 14},${p.y - 14}" fill="#a9703f" stroke="${OUT}" stroke-width="2.2"/>
+      <polygon points="${p.x - 9},${p.y - 18} ${p.x - 7.6},${p.y - 36} ${p.x + 7.6},${p.y - 36} ${p.x + 9},${p.y - 18}" fill="#bf8757"/>
+    </g>`;
 }
-function chair(x, y, color = "#334155") {
-  return `${shadow(x, y + 40, 34)}
-    <rect x="${x - 27}" y="${y - 52}" width="54" height="58" rx="14" fill="${color}" stroke="${OUT}" stroke-width="3"/>
-    <rect x="${x - 19}" y="${y - 44}" width="38" height="42" rx="10" fill="${shade(color, 1.35)}"/>
-    <rect x="${x - 30}" y="${y + 2}" width="60" height="15" rx="7" fill="${shade(color, 0.8)}" stroke="${OUT}" stroke-width="2.8"/>
-    <line x1="${x}" y1="${y + 17}" x2="${x}" y2="${y + 34}" stroke="${OUT}" stroke-width="6"/>
-    <path d="M${x - 24} ${y + 42} L${x} ${y + 32} L${x + 24} ${y + 42}" stroke="${OUT}" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <circle cx="${x - 25}" cy="${y + 45}" r="5.5" fill="#1e293b"/><circle cx="${x + 25}" cy="${y + 45}" r="5.5" fill="#1e293b"/>`;
-}
-function monitor(x, y, w = 96, screen = "#1e3a8a", glyph = "") {
-  const h = w * 0.62;
-  const lines = [0.8, 0.55, 0.7, 0.4].map((v, i) =>
-    `<rect x="${x - w / 2 + 11 + (i % 2) * 12}" y="${y - h + 13 + i * (h / 4.6)}" width="${(w - 30) * v}" height="6.5" rx="3" fill="${["#38bdf8","#4ade80","#f472b6","#facc15"][i]}" opacity=".92"/>`).join("");
-  return `<g class="screen-flicker">
-    <rect x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}" rx="7" fill="#111827" stroke="${OUT}" stroke-width="3.4"/>
-    <rect x="${x - w / 2 + 6}" y="${y - h + 6}" width="${w - 12}" height="${h - 12}" rx="4" fill="${screen}"/>
-    ${glyph ? `<text x="${x}" y="${y - h / 2 + 13}" text-anchor="middle" font-size="34" font-weight="900" fill="#fca5a5" font-family="monospace">${glyph}</text>` : lines}
-    <rect x="${x - 5}" y="${y}" width="10" height="13" fill="#1f2937"/>
-    <rect x="${x - 24}" y="${y + 12}" width="48" height="7" rx="3.5" fill="#111827" stroke="${OUT}" stroke-width="2"/></g>`;
-}
-function deskTop(x, y, w = 196) {
-  // tampo + frente da mesa (personagem fica atrás, monitor na frente dele)
-  return `${shadow(x, y + 62, w * 0.58)}
-    ${poly([[x - w / 2, y + 20], [x - w / 2 + 30, y], [x + w / 2, y], [x + w / 2 - 30, y + 20]], "#e8b07d")}
-    ${poly([[x - w / 2, y + 20], [x + w / 2 - 30, y + 20], [x + w / 2 - 30, y + 58], [x - w / 2, y + 58]], "#c98a52")}
-    ${poly([[x + w / 2 - 30, y + 20], [x + w / 2, y], [x + w / 2, y + 38], [x + w / 2 - 30, y + 58]], "#a96f3c")}
-    <rect x="${x - w / 2 + 14}" y="${y + 30}" width="52" height="20" rx="4" fill="#b57a44" stroke="${OUT}" stroke-width="2.2"/>
-    <circle cx="${x - w / 2 + 40}" cy="${y + 40}" r="3.6" fill="#5b3a1e"/>`;
-}
-function keyboard(x, y) {
-  let keys = "";
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 7; c++)
-    keys += `<rect x="${x - 38 + c * 11.5}" y="${y + r * 9}" width="9" height="6.5" rx="1.8" fill="#475569"/>`;
-  return `<g transform="translate(0 0)"><rect x="${x - 46}" y="${y - 5}" width="92" height="26" rx="6" fill="#1e293b" stroke="${OUT}" stroke-width="2.6"/>${keys}</g>`;
-}
-function paperStack(x, y) {
-  return `<g transform="rotate(-7 ${x} ${y})"><rect x="${x - 24}" y="${y - 16}" width="48" height="34" rx="3" fill="#fff" stroke="${OUT}" stroke-width="2.4"/>
-    ${[0, 1, 2].map((i) => `<rect x="${x - 16}" y="${y - 8 + i * 9}" width="${32 - i * 6}" height="4.6" rx="2.3" fill="#94a3b8"/>`).join("")}</g>`;
-}
-function laptop(x, y, color = "#334155") {
-  return `<g><rect x="${x - 30}" y="${y - 42}" width="60" height="42" rx="5" fill="#111827" stroke="${OUT}" stroke-width="2.8"/>
-    <rect x="${x - 25}" y="${y - 37}" width="50" height="32" rx="3" fill="#1d4ed8"/>
-    ${[0, 1, 2].map((i) => `<rect x="${x - 19}" y="${y - 31 + i * 10}" width="${38 - i * 9}" height="5" rx="2.5" fill="${["#38bdf8","#4ade80","#facc15"][i]}"/>`).join("")}
-    ${poly([[x - 36, y + 8], [x - 28, y], [x + 36, y], [x + 28, y + 8]], color)}</g>`;
+/* mesa + monitores + gaveteiro + CPU de um posto */
+function deskEntity(id, post) {
+  const r = deskRect(post);
+  const f = Facing[post.facing];
+  const seed = [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  let svg = shadowAt(post.a, post.b, post.director ? 78 : 56, 0.3);
+  // gaveteiro sob um lado da mesa / CPU no outro
+  if (!post.director) {
+    if (f.da !== 0) {
+      svg += isoBox(r.a + 0.08, r.b + 1.32, 0.94, 0.7, DESK_H - 5, "#9fabb7", "#8b98a5", "#788695");
+      svg += cpuTower(r.a + 0.3, r.b + 0.12, seed);
+    } else {
+      svg += isoBox(r.a + 1.32, r.b + 0.08, 0.7, 0.94, DESK_H - 5, "#9fabb7", "#8b98a5", "#788695");
+      svg += cpuTower(r.a + 0.12, r.b + 0.3, seed);
+    }
+  }
+  svg += isoBox(r.a, r.b, r.w, r.d, DESK_H,
+    post.director ? "#b57e52" : "#c08a5c", "#9c6c44", "#7d5636");
+  // filete do tampo + painel frontal da mesa do diretor
+  svg += isoBox(r.a, r.b, r.w, r.d, 4, post.director ? "#c08a5c" : "#c99768",
+    "#a97a4e", "#8a623e", DESK_H);
+  if (post.director) {
+    const p1 = iso(r.a + r.w, r.b + 0.35), p2 = iso(r.a + r.w, r.b + r.d - 0.35);
+    svg += `<polygon points="${p1.x},${p1.y - 8} ${p2.x},${p2.y - 8} ${p2.x},${p2.y - DESK_H + 7} ${p1.x},${p1.y - DESK_H + 7}" fill="#8a623e" stroke="${OUT}" stroke-width="1.8"/>`;
+  }
+  // monitores ao longo da largura
+  const n = post.monitors || 1;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * 0.78;
+    const ma = f.da !== 0 ? post.a : post.a + off;
+    const mb = f.da !== 0 ? post.b + off : post.b;
+    svg += monitorAt(ma, mb, post.facing, seed + i * 3, post.light && i === 0);
+  }
+  svg += keyboardAt(post);
+  const mp = iso(post.a - f.da * 0.32 + (f.da !== 0 ? 0 : 0.72),
+                 post.b - f.db * 0.32 + (f.da !== 0 ? 0.72 : 0));
+  svg += mug(mp.x, mp.y - DESK_H, "#e8e2d4", 0.92);
+  svg += paperAt(post.a + (f.da !== 0 ? 0 : -0.72), post.b + (f.da !== 0 ? -0.72 : 0));
+  return svg;
 }
 
-/* ================= personagens ================= */
-function hairBack(a) {
-  if (a.hairStyle !== "long") return "";
-  return `<path d="M-27 -108 Q-34 -52 -26 -30 L26 -30 Q34 -52 27 -108 Q0 -128 -27 -108Z" fill="${a.hair}" stroke="${OUT}" stroke-width="3"/>`;
+/* ================= personagens adultos pequenos =================
+   Altura em pé 66 un.; cabeça 14 un. (21%); pernas 30 un. (45%);
+   ombros 22 un. Vistas frente/costas em 3/4 (espelhadas p/ esquerda/
+   direita) — as 4 direções isométricas, sem frontal chapado nem chibi. */
+const OUTFITS = {
+  "orquestrador":     { main: "#33415c", second: "#d9d4c7", pants: "#2c313a", beard: true, tie: true },
+  "requisitos":       { main: "#8a7f6a", second: "#d9d4c7", pants: "#3a3f4a", glasses: true },
+  "arquiteto":        { main: "#33415c", second: "#2a3648", pants: "#3a3f4a", beard: true, glasses: true },
+  "design-ux":        { main: "#5d6d5a", second: "#d9d4c7", pants: "#7a6a53" },
+  "banco-dados":      { main: "#6e4a4a", second: "#5c3d3d", pants: "#2c313a" },
+  "back-end":         { main: "#46606e", second: "#3a505c", pants: "#2c313a", beard: true, hood: true },
+  "front-end":        { main: "#7a6a53", second: "#d9d4c7", pants: "#33415c", badge: true },
+  "tempo-real":       { main: "#46606e", second: "#d9d4c7", pants: "#2c313a", phones: true },
+  "qa":               { main: "#5d6d5a", second: "#4c5a4a", pants: "#7a6a53", badge: true },
+  "seguranca":        { main: "#3a3f4a", second: "#2c313a", pants: "#23262b", beard: true, glasses: true, badge: true, hair: "bald" },
+  "revisor":          { main: "#4a5568", second: "#d9d4c7", pants: "#3a3f4a", glasses: true },
+  "devops":           { main: "#5d6d5a", second: "#3a3f4a", pants: "#2c313a", beard: true, hair: "beanie" },
+  "documentacao":     { main: "#6e4a4a", second: "#5d6d5a", pants: "#4a3f30" },
+  "verificar-entrega":{ main: "#7a6a53", second: "#d9d4c7", pants: "#3a3f4a", badge: true },
+};
+function outfitOf(a) {
+  return OUTFITS[a.id] || { main: mix(a.color, "#3a3f4a", 0.55), second: "#d9d4c7", pants: "#2c313a" };
 }
-function hairTop(a) {
-  const h = a.hair;
-  switch (a.hairStyle) {
+function hairColorOf(a) {
+  if (a.id === "revisor" || a.id === "arquiteto") return mix(a.hair, "#9aa0a3", 0.4);
+  return mix(a.hair, "#241c16", 0.45);
+}
+function hairStyleOf(a) { return outfitOf(a).hair || a.hairStyle; }
+function limb(x1, y1, x2, y2, w, fill) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${OUT}" stroke-width="${w + 3.4}" stroke-linecap="square"/>
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${fill}" stroke-width="${w}" stroke-linecap="square"/>`;
+}
+const handAt = (x, y, skin) => R(x - 3.2, y - 3.6, 6.4, 7.6, skin, `stroke="${OUT}" stroke-width="1.7"`);
+function hairShape(a, view) {
+  const h = hairColorOf(a), hd = shade(h, 0.7), hl = shade(h, 1.3);
+  const style = hairStyleOf(a);
+  if (style === "long") {
+    if (view === "back")
+      return `<polygon points="-8,-64 8,-64 9,-34 4,-30 -5,-30 -9,-36" fill="${hd}" stroke="${OUT}" stroke-width="1.9"/>
+              ${R(-6, -60, 2.6, 26, h)}${R(3.4, -60, 2.6, 24, shade(h, 0.85))}`;
+    return `<polygon points="-8,-58 -7,-65 0,-67 7,-65 8,-58 5,-62 -4,-62" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
+      <polygon points="-8.4,-60 -5.6,-61 -5.6,-36 -8.4,-33" fill="${h}" stroke="${OUT}" stroke-width="1.7"/>
+      <polygon points="8.4,-60 5.6,-61 5.6,-36 8.4,-33" fill="${hd}" stroke="${OUT}" stroke-width="1.7"/>
+      ${R(-6, -65.4, 6, 2.2, hl)}`;
+  }
+  if (view === "back") {
+    if (style === "bald") return `${R(-8, -58, 2.8, 8, h)}${R(5.2, -58, 2.8, 8, h)}`;
+    if (style === "beanie")
+      return `<polygon points="-8.4,-57 -7,-65 0,-67 7,-65 8.4,-57" fill="#4a4f57" stroke="${OUT}" stroke-width="1.9"/>${R(-8.4, -58.6, 16.8, 4.4, "#3a3f4a", `stroke="${OUT}" stroke-width="1.7"`)}`;
+    return `<polygon points="-8,-63 -4,-66.4 5,-66.4 8,-63 8,-52 4,-50 -4,-50 -8,-52" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
+            ${R(-6, -63, 2.6, 9, hl)}${R(3.6, -62, 2.2, 8, hd)}`;
+  }
+  switch (style) {
     case "curly":
-      return [[-20,-112,13],[-7,-121,14],[8,-121,14],[20,-111,13],[-14,-104,11],[14,-104,11],[0,-126,12]]
-        .map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${h}" stroke="${OUT}" stroke-width="2.6"/>`).join("") +
-        `<circle cx="-9" cy="-118" r="4" fill="#ffffff" opacity=".22"/><circle cx="12" cy="-114" r="3.4" fill="#ffffff" opacity=".2"/>`;
-    case "long":
-      return `<path d="M-28 -104 Q-28 -130 0 -131 Q28 -130 28 -104 Q16 -118 0 -117 Q-16 -118 -28 -104Z" fill="${h}" stroke="${OUT}" stroke-width="3"/>
-        <path d="M-28 -104 Q-31 -70 -25 -46 L-14 -46 Q-19 -78 -17 -106Z" fill="${h}" stroke="${OUT}" stroke-width="2.6"/>
-        <path d="M28 -104 Q31 -70 25 -46 L14 -46 Q19 -78 17 -106Z" fill="${h}" stroke="${OUT}" stroke-width="2.6"/>`;
+      return [[-7,-62],[-2.4,-65.4],[3,-65.8],[7,-62],[-8.6,-57],[8.4,-57.4],[0,-67]].map(([x, y]) =>
+        `<rect x="${x - 3.6}" y="${y - 3}" width="7.2" height="6.6" fill="${h}" stroke="${OUT}" stroke-width="1.7"/>`).join("") +
+        R(-5.4, -66.4, 3.4, 2.2, hl);
     case "spiky":
-      return `<path d="M-27 -102 L-24 -128 L-12 -112 L-5 -134 L4 -114 L14 -132 L19 -112 L28 -124 L27 -100 Q0 -116 -27 -102Z" fill="${h}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>`;
+      return `<polygon points="-8,-57 -7.4,-64 -3.8,-60.4 -1.8,-67 1,-61 4,-66.4 6,-60.6 8.4,-63.6 8,-56.6 4,-59.6 -3,-59.6" fill="${h}" stroke="${OUT}" stroke-width="1.9" stroke-linejoin="miter"/>${R(-5, -63, 4.4, 2.2, hl)}`;
     case "bun":
-      return `<circle cx="0" cy="-128" r="13" fill="${h}" stroke="${OUT}" stroke-width="3"/>
-        <path d="M-28 -102 Q-27 -128 0 -129 Q27 -128 28 -102 Q14 -115 0 -114 Q-14 -115 -28 -102Z" fill="${h}" stroke="${OUT}" stroke-width="3"/>`;
+      return `<rect x="5" y="-63" width="7" height="6.6" fill="${hd}" stroke="${OUT}" stroke-width="1.7"/>
+        <polygon points="-8,-56.6 -7.4,-64 -2.4,-66.8 4.6,-66.4 8,-62.6 8,-56.6 4,-59.6 -3.6,-59.6" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>${R(-5.4, -65.4, 6, 2.2, hl)}`;
+    case "beanie":
+      return `<polygon points="-8.4,-57 -7,-65 0,-67 7,-65 8.4,-57" fill="#4a4f57" stroke="${OUT}" stroke-width="1.9"/>
+        ${R(-8.4, -58.6, 16.8, 4.4, "#3a3f4a", `stroke="${OUT}" stroke-width="1.7"`)}
+        ${[-6, -3, 0, 3, 6].map((x) => R(x, -58, 1.4, 3.2, "#2c313a")).join("")}`;
+    case "bald":
+      return `${R(-8, -58, 2.8, 8.4, h)}${R(5.2, -58, 2.8, 8.4, h)}${R(-3.4, -65.6, 6, 1.8, "#ffffff", 'opacity=".3"')}`;
     case "cap":
-      return `<path d="M-29 -104 Q-27 -130 0 -131 Q27 -130 29 -104 L29 -99 L-29 -99Z" fill="${a.color}" stroke="${OUT}" stroke-width="3"/>
-        <path d="M14 -101 Q40 -104 44 -94 Q28 -88 14 -93Z" fill="${shade(a.color,0.75)}" stroke="${OUT}" stroke-width="2.8"/>
-        <circle cx="0" cy="-130" r="5" fill="${shade(a.color,0.7)}" stroke="${OUT}" stroke-width="2.2"/>`;
-    default: // short
-      return `<path d="M-28 -101 Q-28 -129 1 -130 Q29 -128 28 -100 Q18 -114 2 -113 Q-17 -114 -28 -101Z" fill="${h}" stroke="${OUT}" stroke-width="3"/>
-        <path d="M-18 -118 Q0 -126 18 -117" stroke="#ffffff" stroke-width="4" fill="none" opacity=".18" stroke-linecap="round"/>`;
+      return `<polygon points="-8,-58 -7,-64.4 0,-66.6 7,-64.4 8,-58" fill="#46606e" stroke="${OUT}" stroke-width="1.9"/>
+        <polygon points="2,-59.6 13,-57.6 13,-55 3,-55.6" fill="#3a505c" stroke="${OUT}" stroke-width="1.7"/>`;
+    default:
+      return `<polygon points="-8,-56.4 -7.4,-64 -3,-66.8 4,-66.8 8,-63 8,-56.4 5,-59.4 -2,-59.8 -5.6,-57.6" fill="${h}" stroke="${OUT}" stroke-width="1.9"/>
+        ${R(-8, -58.6, 2.2, 5.4, hd)}${R(5.8, -58.6, 2.2, 5.4, hd)}${R(-5.4, -65.4, 6.4, 2.2, hl)}`;
   }
 }
-function face(a, mood) {
-  const glasses = ["arquiteto","revisor","seguranca"].includes(a.id)
-    ? `<g stroke="#1f2937" stroke-width="3" fill="rgba(186,230,253,.28)">
-         <circle cx="-11" cy="-88" r="10.5"/><circle cx="12" cy="-88" r="10.5"/>
-         <line x1="-1" y1="-90" x2="2" y2="-90"/></g>` : "";
-  const brows = mood === "bloqueado"
-    ? `<path d="M-19 -101 L-5 -96 M20 -101 L6 -96" stroke="#3f2a1a" stroke-width="3.4" stroke-linecap="round"/>`
-    : `<path d="M-18 -100 Q-11 -104 -4 -100 M5 -100 Q12 -104 19 -100" stroke="#3f2a1a" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  const mouth = mood === "bloqueado"
-    ? `<path d="M-6 -66 Q0 -71 7 -66" stroke="#7c2d12" stroke-width="3.4" fill="none" stroke-linecap="round"/>`
-    : mood === "concluido"
-    ? `<path d="M-9 -70 Q0 -58 10 -70 Q0 -64 -9 -70Z" fill="#7c2d12" stroke="${OUT}" stroke-width="2.2"/>`
-    : `<path d="M-7 -69 Q0 -62 8 -69" stroke="#7c2d12" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
-  const sweat = mood === "bloqueado"
-    ? `<path d="M34 -104 q6 10 0 15 q-6 -5 0 -15Z" fill="#38bdf8" stroke="${OUT}" stroke-width="2"/>
-       <path d="M-36 -96 q6 10 0 15 q-6 -5 0 -15Z" fill="#38bdf8" stroke="${OUT}" stroke-width="2"/>` : "";
-  return `
-    <circle cx="-28" cy="-86" r="7" fill="${a.skin}" stroke="${OUT}" stroke-width="2.6"/>
-    <circle cx="28" cy="-86" r="7" fill="${a.skin}" stroke="${OUT}" stroke-width="2.6"/>
-    <ellipse cx="0" cy="-86" rx="29" ry="31" fill="${a.skin}" stroke="${OUT}" stroke-width="3.2"/>
-    <ellipse cx="-17" cy="-72" rx="7.5" ry="4.6" fill="#f9a8d4" opacity=".75"/>
-    <ellipse cx="18" cy="-72" rx="7.5" ry="4.6" fill="#f9a8d4" opacity=".75"/>
-    ${brows}
-    <ellipse cx="-11" cy="-87" rx="5.6" ry="7" fill="#fff"/><ellipse cx="12" cy="-87" rx="5.6" ry="7" fill="#fff"/>
-    <circle cx="-10.4" cy="-86" r="3.4" fill="#1f2937"/><circle cx="12.6" cy="-86" r="3.4" fill="#1f2937"/>
-    <circle cx="-11.6" cy="-88.4" r="1.4" fill="#fff"/><circle cx="11.4" cy="-88.4" r="1.4" fill="#fff"/>
-    <path d="M1 -80 q3 4 0 7" stroke="#b45309" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".7"/>
-    ${mouth}${glasses}${sweat}`;
+function faceShape(a, pose) {
+  const o = outfitOf(a), skin = a.skin, sd = shade(skin, 0.8);
+  const beard = o.beard
+    ? `<polygon points="-7.4,-54.6 -6.4,-47.4 -3,-44.8 3.6,-44.8 7,-47.4 7.4,-54.6 4.4,-51.6 -4,-51.6" fill="${hairColorOf(a)}"/>` : "";
+  const glasses = o.glasses
+    ? `<g fill="rgba(220,232,240,.13)" stroke="#1d2733" stroke-width="1.5">
+         <rect x="-7" y="-58.6" width="6" height="5.6"/><rect x="1.6" y="-58.6" width="6" height="5.6"/>
+         <line x1="-1" y1="-56.4" x2="1.6" y2="-56.4"/></g>` : "";
+  const browY = pose === "bloqueado" ? -58.2 : -58.8;
+  return `${beard}
+    ${R(-6, browY, 4.2, 1.7, shade(hairColorOf(a), 0.85))}
+    ${R(2.6, browY, 4.2, 1.7, shade(hairColorOf(a), 0.85))}
+    ${R(-4.6, -56.6, 1.9, 2.9, "#26221f")}${R(3.8, -56.6, 1.9, 2.9, "#26221f")}
+    ${R(0.2, -55.4, 2, 3.4, sd)}
+    ${R(pose === "bloqueado" ? -1.6 : -2.2, -50.2, pose === "bloqueado" ? 3.8 : 4.8, 1.5, mix(skin, "#8a4a3a", 0.5))}
+    ${glasses}`;
 }
-function arms(a, pose) {
-  const c = a.color, cd = shade(c, 0.72), skin = a.skin;
-  const sleeve = (d, fill) => `<path d="${d}" fill="${fill}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>`;
-  const hand = (x, y) => `<circle cx="${x}" cy="${y}" r="7.5" fill="${skin}" stroke="${OUT}" stroke-width="2.6"/>`;
+function torsoShape(a, view, seated) {
+  const o = outfitOf(a), m = o.main, md = shade(m, 0.72), ml = shade(m, 1.18);
+  const top = seated ? -46 : -52, bot = seated ? -23 : -29;
+  // tronco 3/4: ombro próximo mais largo, lado SE em sombra
+  const base = `<polygon points="-11,${top + 3} -8,${top} 7,${top} 11,${top + 4} 9,${bot + 6} 10,${bot} -10,${bot} -9,${bot + 6}" fill="${m}" stroke="${OUT}" stroke-width="2"/>
+    <polygon points="4.6,${top} 11,${top + 4} 9,${bot + 6} 10,${bot} 4,${bot}" fill="${md}" opacity=".85"/>
+    <polygon points="-10.4,${top + 4} -7.6,${top + 1} -6.4,${bot + 4} -8.6,${bot + 4}" fill="${ml}" opacity=".8"/>`;
+  if (view === "back") {
+    return base + `${R(-0.8, top + 2, 1.8, bot - top - 6, md)}${R(-8.6, top + 6, 17, 1.8, md)}
+      ${o.hood ? `<polygon points="-7,${top} 7,${top} 5.4,${top + 11} -5.4,${top + 11}" fill="${md}" stroke="${OUT}" stroke-width="1.8"/>` : ""}`;
+  }
+  let detail = "";
+  if (o.tie) {
+    detail = `<polygon points="-4.6,${top + 1} 4.6,${top + 1} 3,${bot + 8} -3,${bot + 8}" fill="${o.second}"/>
+      <polygon points="-5.6,${top + 1} -2,${top + 1} -3.4,${top + 13} -7,${top + 7}" fill="${md}"/>
+      <polygon points="5.6,${top + 1} 2,${top + 1} 3.4,${top + 13} 7,${top + 7}" fill="${shade(m, 0.6)}"/>
+      ${R(-1.1, top + 5, 2.4, 13, mix(a.color, "#3a3f4a", 0.4))}`;
+  } else if (o.hood) {
+    detail = `<polygon points="-6.6,${top + 1} 6.6,${top + 1} 5,${top + 7} -5,${top + 7}" fill="${md}"/>
+      ${R(-3, top + 6, 1.4, 7, o.second)}${R(2.4, top + 6, 1.4, 7, o.second)}
+      <polygon points="-6.6,${bot + 7} 6.6,${bot + 7} 4.6,${bot + 1} -4.6,${bot + 1}" fill="${md}"/>`;
+  } else {
+    detail = `<polygon points="-5,${top + 1} 0,${top + 5.4} 5,${top + 1} 6.6,${top + 4.4} 0,${top + 8.4} -6.6,${top + 4.4}" fill="${md}"/>
+      ${R(-0.8, top + 8, 1.7, bot - top - 12, md)}
+      ${[0, 1, 2].map((i) => R(-0.1, top + 12 + i * 6, 1.5, 1.5, o.second)).join("")}
+      ${R(4.2, top + 11, 4.4, 4.4, md, 'opacity=".85"')}`;
+  }
+  const badge = o.badge
+    ? `${R(4.8, top + 8, 1.3, 6.4, "#1d2733")}${R(3.2, top + 14.4, 4.8, 6.4, "#e8e2d4", `stroke="${OUT}" stroke-width="1.4"`)}${R(4.2, top + 16.2, 2.8, 1.4, mix(a.color, "#3a3f4a", 0.35))}`
+    : "";
+  return base + detail + badge;
+}
+function armsShape(a, pose, view, seated) {
+  const o = outfitOf(a), sleeve = o.main, sd = shade(sleeve, 0.72), skin = a.skin;
+  const shY = seated ? -43 : -49;
+  const arm = (side, ex, ey, hx, hy, cls = "") => {
+    const sx = side * 10.4;
+    const inner = `${limb(sx, shY, ex, ey, 5.6, side < 0 ? sleeve : sd)}
+      ${limb(ex, ey, hx, hy, 4.6, side < 0 ? shade(sleeve, 0.92) : shade(sd, 0.92))}
+      ${handAt(hx, hy, skin)}`;
+    return cls ? `<g class="${cls}">${inner}</g>` : inner;
+  };
   switch (pose) {
-    case "trabalhando":
-      return `<g class="arm-type-l">${sleeve("M-24 -52 Q-44 -34 -38 -12 L-24 -8 Q-26 -30 -16 -44Z", cd)}${hand(-31,-9)}</g>
-              <g class="arm-type-r">${sleeve("M24 -52 Q44 -34 38 -12 L24 -8 Q26 -30 16 -44Z", c)}${hand(31,-9)}</g>`;
-    case "aguardando": // segurando papel
-      return `${sleeve("M-24 -52 Q-42 -30 -26 -16 L-14 -24 Q-20 -38 -15 -47Z", cd)}
-              ${sleeve("M24 -52 Q42 -30 26 -16 L14 -24 Q20 -38 15 -47Z", c)}
-              <g transform="rotate(-4 0 -34)"><rect x="-21" y="-56" width="42" height="46" rx="4" fill="#fff" stroke="${OUT}" stroke-width="2.8"/>
-              ${[0,1,2,3].map(i=>`<rect x="-14" y="${-46+i*10}" width="${28-(i%2)*8}" height="5" rx="2.5" fill="#94a3b8"/>`).join("")}
-              <path d="M-14 -18 l5 5 l9 -10" stroke="#22c55e" stroke-width="3.6" fill="none" stroke-linecap="round"/></g>
-              ${hand(-23,-18)}${hand(23,-18)}`;
-    case "concluido": // braços erguidos
-      return `${sleeve("M-22 -54 Q-46 -78 -44 -104 L-30 -108 Q-28 -82 -13 -64Z", cd)}${hand(-39,-110)}
-              ${sleeve("M22 -54 Q46 -78 44 -104 L30 -108 Q28 -82 13 -64Z", c)}${hand(39,-110)}`;
-    case "bloqueado": // mãos na cabeça
-      return `${sleeve("M-22 -54 Q-48 -72 -40 -100 L-26 -102 Q-28 -78 -12 -63Z", cd)}${hand(-33,-104)}
-              ${sleeve("M22 -54 Q48 -72 40 -100 L26 -102 Q28 -78 12 -63Z", c)}${hand(33,-104)}`;
-    case "laptop": // em pe com laptop
-      return `${sleeve("M-24 -52 Q-42 -30 -26 -16 L-14 -24 Q-20 -38 -15 -47Z", cd)}
-              ${sleeve("M24 -52 Q42 -30 26 -16 L14 -24 Q20 -38 15 -47Z", c)}
-              ${laptop(0, -6)}
-              ${hand(-25,-14)}${hand(25,-14)}`;
-    case "cafe": // xícara numa mão
-      return `${sleeve("M-24 -52 Q-40 -28 -34 -4 L-21 -2 Q-24 -26 -15 -45Z", cd)}${hand(-28,0)}
-              ${sleeve("M24 -52 Q42 -36 34 -18 L20 -22 Q24 -38 15 -47Z", c)}${hand(29,-17)}
-              ${mug(31,-24,"#f8fafc",0.95)}`;
-    case "andando": // braços balançando, alternando com as pernas
-      return `<g class="arm-walk-l">${sleeve("M-24 -52 Q-40 -26 -35 2 L-21 4 Q-23 -24 -15 -45Z", cd)}${hand(-28,6)}</g>
-              <g class="arm-walk-r">${sleeve("M24 -52 Q40 -26 35 2 L21 4 Q23 -24 15 -45Z", c)}${hand(28,6)}</g>`;
-    default: // livre, braços soltos
-      return `${sleeve("M-24 -52 Q-40 -26 -35 2 L-21 4 Q-23 -24 -15 -45Z", cd)}${hand(-28,6)}
-              ${sleeve("M24 -52 Q40 -26 35 2 L21 4 Q23 -24 15 -45Z", c)}${hand(28,6)}`;
+    case "trabalhando": // antebraços p/ o teclado, digitando
+      return arm(-1, -14.6, -33, -7.6, -27.4, "arm-type-l") +
+             arm(1, 14.6, -33, 7.6, -27.4, "arm-type-r");
+    case "aguardando": // pasta/papel na frente
+      return `${arm(-1, -14.6, -36, -8.6, -32)}${arm(1, 14.6, -36, 8.6, -32)}
+        <g transform="rotate(-3 0 -36)"><rect x="-11" y="-46" width="22" height="19" fill="#e8e2d4" stroke="${OUT}" stroke-width="1.9"/>
+        ${R(-11, -46, 22, 3.8, "#8a6844")}${[0, 1, 2].map((i) => R(-7.4, -39.4 + i * 4.6, 14.8 - i * 3, 1.8, "#9aa3ad")).join("")}
+        <path d="M-7 -29.4 l2.6 2.6 l4.6 -5" stroke="#557d47" stroke-width="1.9" fill="none"/></g>
+        ${handAt(-9.4, -31, skin)}${handAt(9.4, -31, skin)}`;
+    case "bloqueado": // mão na cabeça + celular na outra
+      return `${arm(-1, -15, -42, -6.4, -59)}${arm(1, 14.6, -36, 2.4, -31)}
+        ${R(-1.4, -37.4, 5.6, 9, "#1c232f", `stroke="${OUT}" stroke-width="1.7" transform="rotate(8 1.4 -33)"`)}`;
+    case "concluido": // braço erguido com xícara
+      return `${arm(-1, -14.6, -36, -14.6, -24)}${arm(1, 15.4, -56, 18, -70)}${mug(19, -72, "#e8e2d4", 0.95)}`;
+    case "apresentando": // braço estendido p/ o quadro
+      return `${arm(-1, -14.6, -36, -13, -25)}${arm(1, 17, -50, 26, -56)}`;
+    case "livre":
+    case "cafe":
+      return seated
+        ? `${arm(-1, -14.6, -33, -8, -27)}${arm(1, 14.6, -35, 12.4, -36)}${mug(14, -37, "#e8e2d4", 0.95)}`
+        : `${arm(-1, -14.4, -36, -14.4, -24)}${arm(1, 14.6, -38, 12.6, -38)}${mug(14.4, -39, "#e8e2d4", 0.95)}`;
+    case "andando":
+      return arm(-1, -14.2, -36, -14.8, -23.6, "arm-walk-l") +
+             arm(1, 14.2, -36, 14.8, -23.6, "arm-walk-r");
+    default:
+      return arm(-1, -14.4, -36, -14.8, -23.6) + arm(1, 14.4, -36, 14.8, -23.6);
   }
 }
-function character(a, pose, sitting = false) {
-  const pants = ["#334155","#1e3a5f","#3f3f46","#513b2e"][a.id.length % 4];
-  const legs = pose === "andando"
-    ? `<g class="leg-walk-l"><path d="M-21 -16 L-4 -16 L-5 26 L-20 26Z" fill="${pants}" stroke="${OUT}" stroke-width="3"/>
-       <ellipse cx="-15" cy="31" rx="15" ry="7.5" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <path d="M-28 29 h26" stroke="${a.color}" stroke-width="4.4"/></g>
-       <g class="leg-walk-r"><path d="M5 -16 L22 -16 L21 26 L6 26Z" fill="${shade(pants,1.18)}" stroke="${OUT}" stroke-width="3"/>
-       <ellipse cx="16" cy="31" rx="15" ry="7.5" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <path d="M3 29 h26" stroke="${a.color}" stroke-width="4.4"/></g>`
-    : sitting
-    ? `<path d="M-24 -14 L-6 -14 L-4 8 L-22 10Z" fill="${pants}" stroke="${OUT}" stroke-width="3"/>
-       <path d="M6 -14 L24 -14 L24 10 L6 8Z" fill="${shade(pants,1.18)}" stroke="${OUT}" stroke-width="3"/>
-       <ellipse cx="-17" cy="15" rx="14" ry="7" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <ellipse cx="18" cy="15" rx="14" ry="7" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <path d="M-29 13 h24 M5 13 h25" stroke="${a.color}" stroke-width="4"/>`
-    : `<path d="M-21 -16 L-4 -16 L-5 26 L-20 26Z" fill="${pants}" stroke="${OUT}" stroke-width="3"/>
-       <path d="M5 -16 L22 -16 L21 26 L6 26Z" fill="${shade(pants,1.18)}" stroke="${OUT}" stroke-width="3"/>
-       <ellipse cx="-15" cy="31" rx="15" ry="7.5" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <ellipse cx="16" cy="31" rx="15" ry="7.5" fill="#f8fafc" stroke="${OUT}" stroke-width="2.8"/>
-       <path d="M-28 29 h26 M3 29 h26" stroke="${a.color}" stroke-width="4.4"/>`;
-  const headphones = ["front-end","back-end","tempo-real"].includes(a.id) && pose === "trabalhando"
-    ? `<path d="M-31 -92 Q-30 -124 0 -125 Q30 -124 31 -92" fill="none" stroke="#1f2937" stroke-width="7"/>
-       <rect x="-39" y="-98" width="15" height="26" rx="7" fill="#2563eb" stroke="${OUT}" stroke-width="2.8"/>
-       <rect x="24" y="-98" width="15" height="26" rx="7" fill="#2563eb" stroke="${OUT}" stroke-width="2.8"/>` : "";
+function legsShape(a, pose, seated) {
+  const o = outfitOf(a), p = o.pants, pd = shade(p, 0.72);
+  const shoe = (x) => `<polygon points="${x},-3.4 ${x + 9.4},-3.4 ${x + 10.6},0 ${x},0" fill="#1a1e26" stroke="${OUT}" stroke-width="1.7"/>`;
+  if (seated) {
+    return `${R(-10, -26, 20, 4.4, "#23262b")}${R(-2.2, -25.4, 4.4, 3, "#8b98a5")}
+      <polygon points="-10,-23 -2,-23 0.4,-11 -12.6,-10" fill="${p}" stroke="${OUT}" stroke-width="1.9"/>
+      <polygon points="2,-23 10,-23 12.6,-10 0.4,-11" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
+      <polygon points="-12.6,-10 -4.6,-11 -5.4,-2 -11.6,-2" fill="${shade(p, 0.9)}" stroke="${OUT}" stroke-width="1.9"/>
+      <polygon points="4.6,-11 12.6,-10 11.6,-2 5.4,-2" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
+      ${shoe(-12.4)}${shoe(3.4)}`;
+  }
+  const belt = `${R(-10, -32.4, 20, 4.4, "#23262b")}${R(-2.2, -31.8, 4.4, 3, "#8b98a5")}`;
+  if (pose === "andando") {
+    const leg = (side, cls) => `<g class="${cls}">
+      <polygon points="${side < 0 ? -9.6 : 1.6},-29 ${side < 0 ? -1.6 : 9.6},-29 ${side < 0 ? -2.4 : 8.6},-2.6 ${side < 0 ? -8.6 : 2.4},-2.6" fill="${side < 0 ? p : pd}" stroke="${OUT}" stroke-width="1.9"/>
+      ${shoe(side < 0 ? -9.4 : 1.4)}</g>`;
+    return belt + leg(1, "leg-walk-r") + leg(-1, "leg-walk-l");
+  }
+  return `${belt}
+    <polygon points="-9.6,-29 -1.6,-29 -2.4,-2.6 -8.6,-2.6" fill="${p}" stroke="${OUT}" stroke-width="1.9"/>
+    <polygon points="1.6,-29 9.6,-29 8.6,-2.6 2.4,-2.6" fill="${pd}" stroke="${OUT}" stroke-width="1.9"/>
+    ${R(-6.2, -25, 1.4, 19, shade(p, 1.18), 'opacity=".6"')}
+    ${R(-8.6, -6.4, 6.2, 3.2, pd)}${R(2.4, -6.4, 6.2, 3.2, shade(p, 0.6))}
+    ${shoe(-9.4)}${shoe(1.4)}`;
+}
+function character(a, pose, seated = false, view = "front") {
+  const skin = a.skin, sd = shade(skin, 0.8);
+  const headTop = seated ? -60 : -66, chin = headTop + 14;
+  const phones = outfitOf(a).phones && pose === "trabalhando" && view !== "back"
+    ? `<path d="M-8.6 ${headTop + 7} L-8.6 ${headTop + 1} L8.6 ${headTop + 1} L8.6 ${headTop + 7}" fill="none" stroke="#1d2733" stroke-width="3"/>
+       ${R(-11.4, headTop + 4.4, 5, 9.4, "#33415c", `stroke="${OUT}" stroke-width="1.7"`)}
+       ${R(6.4, headTop + 4.4, 5, 9.4, "#33415c", `stroke="${OUT}" stroke-width="1.7"`)}` : "";
+  let head;
+  if (view === "back") {
+    head = `${R(-3.2, chin - 1, 6.4, 5.4, sd)}
+      <polygon points="-7.6,${headTop + 3} -4,${headTop} 4.6,${headTop} 7.6,${headTop + 3} 7.6,${chin - 2.6} 4,${chin} -4,${chin} -7.6,${chin - 2.6}" fill="${skin}" stroke="${OUT}" stroke-width="1.9"/>
+      <g transform="translate(0 ${headTop + 66})">${hairShape(a, "back")}</g>`;
+  } else {
+    head = `${R(-3.2, chin - 1, 6.4, 5.4, sd)}${R(-3.2, chin - 1, 6.4, 2.2, shade(skin, 0.66))}
+      ${R(-9.8, headTop + 7.4, 2.8, 5.8, skin, `stroke="${OUT}" stroke-width="1.7"`)}
+      ${R(7, headTop + 7.4, 2.8, 5.8, sd, `stroke="${OUT}" stroke-width="1.7"`)}
+      <polygon points="-7.6,${headTop + 3.4} -4.6,${headTop} 5,${headTop} 7.6,${headTop + 3.4} 7.6,${chin - 2.6} 4.4,${chin} -4,${chin} -7.6,${chin - 2.6}" fill="${skin}" stroke="${OUT}" stroke-width="1.9"/>
+      <polygon points="4,${headTop + 0.6} 7.6,${headTop + 3.4} 7.6,${chin - 2.6} 4.4,${chin} 3,${chin}" fill="${sd}" opacity=".5"/>
+      <g transform="translate(0 ${headTop + 66})">${faceShape(a, pose)}${hairShape(a, "front")}</g>`;
+  }
+  const longBack = hairStyleOf(a) === "long" && view !== "back"
+    ? `<g transform="translate(0 ${headTop + 66})"><polygon points="-8.6,-62 8.6,-62 9,-34 4,-30 -5,-30 -9,-36" fill="${shade(hairColorOf(a), 0.66)}" stroke="${OUT}" stroke-width="1.7"/></g>` : "";
   return `<g class="char-body">
-    ${hairBack(a)}
-    ${legs}
-    <path d="M-27 -58 Q-29 -16 -20 -10 L20 -10 Q29 -16 27 -58 Q14 -68 0 -68 Q-14 -68 -27 -58Z" fill="${a.color}" stroke="${OUT}" stroke-width="3.2"/>
-    <path d="M8 -67 Q27 -63 27 -58 Q29 -16 20 -10 L8 -10Z" fill="${shade(a.color,0.82)}" opacity=".65"/>
-    <path d="M-13 -66 Q0 -58 13 -66 L10 -52 Q0 -57 -10 -52Z" fill="${shade(a.color,0.78)}" stroke="${OUT}" stroke-width="2.4"/>
-    <line x1="0" y1="-54" x2="0" y2="-14" stroke="${shade(a.color,0.62)}" stroke-width="3.4"/>
-    <path d="M-16 -26 h32 l-4 13 h-24Z" fill="${shade(a.color,0.85)}" stroke="${OUT}" stroke-width="2.4"/>
-    ${arms(a, pose)}
-    ${face(a, pose)}
-    ${hairTop(a)}
-    ${headphones}
+    ${longBack}
+    ${legsShape(a, pose, seated)}
+    ${torsoShape(a, view, seated)}
+    ${armsShape(a, pose, view, seated)}
+    ${head}
+    ${phones}
   </g>`;
 }
-function balloon(a) {
-  const st = a.status;
-  let icon = "";
-  if (st === "trabalhando")
-    icon = `<text x="0" y="9" text-anchor="middle" font-size="25" font-weight="900" fill="#0284c7" font-family="monospace">&lt;/&gt;</text>`;
-  else if (st === "aguardando")
-    icon = `<circle cx="0" cy="0" r="15" fill="#fff7e0" stroke="#d97706" stroke-width="4.4"/>
-      <line x1="0" y1="0" x2="0" y2="-9" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>
-      <line x1="0" y1="0" x2="7" y2="3" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>`;
-  else if (st === "bloqueado")
-    icon = `<text x="0" y="13" text-anchor="middle" font-size="36" font-weight="900" fill="#fff">!</text>`;
-  else if (st === "concluido")
-    icon = `<path d="M0 -17 L5 -6 L17 -5 L8 3 L11 15 L0 8 L-11 15 L-8 3 L-17 -5 L-5 -6Z" fill="#a855f7" stroke="#7e22ce" stroke-width="2.6" stroke-linejoin="round"/>`;
-  else
-    icon = `${mug(-2, 12, "#fff", 1.7)}`;
-  const fill = st === "bloqueado" ? "#ef4444" : "#ffffff";
-  const glow = st === "bloqueado"
-    ? `<circle class="alert-glow" cx="0" cy="-6" r="44" fill="#ef4444"/>` : "";
-  const sparkles = st === "concluido"
-    ? [[-46,-26],[44,-34],[-38,14],[42,8]].map(([x,y],i) =>
-      `<path class="sparkle-star" style="animation-delay:${i*0.22}s" d="M${x} ${y-10} L${x+3} ${y-3} L${x+10} ${y} L${x+3} ${y+3} L${x} ${y+10} L${x-3} ${y+3} L${x-10} ${y} L${x-3} ${y-3}Z" fill="#facc15" stroke="#d97706" stroke-width="1.8"/>`).join("") : "";
-  return `<g transform="translate(34 -168)"><g class="balloon">${glow}${sparkles}
-    <path d="M-8 24 L-16 42 L8 26Z" fill="${fill}" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>
-    <rect x="-31" y="-27" width="62" height="54" rx="17" fill="${fill}" stroke="${OUT}" stroke-width="3.4"/>
-    ${icon}</g></g>`;
-}
-function namePlate(a, y = 52) {
-  const label = SHORT[a.id] || a.name;
-  const w = Math.max(86, label.length * 8.6 + 30);
-  return `<g transform="translate(0 ${y})">
-    <rect x="${-w/2}" y="-14" width="${w}" height="27" rx="13.5" fill="#0d1847" stroke="#33499e" stroke-width="2.4" opacity=".94"/>
-    <circle cx="${-w/2 + 15}" cy="0" r="6" fill="${STATUSES[a.status].color}"/>
-    <text x="7" y="5.5" text-anchor="middle" font-size="15.5" font-weight="800" fill="#fff">${esc(label)}</text></g>`;
-}
-function agentGroup(a, x, y, pose, sitting = false, scale = 1, plateY = 56, hidePlate = false) {
+/* grupo do agente na cena; (a,b) = pés na grade */
+function agentGroup(a, pos, pose, seated, view, flip) {
+  const p = iso(pos.a, pos.b);
   const walking = pose === "andando";
-  return `<g class="agent pose-${a.status}${walking ? " walking" : ""}" data-agent="${a.id}" data-sort="${y + 36}"
-      transform="translate(${x} ${y}) scale(${scale})"
-      tabindex="0" role="button" aria-label="${esc(a.name)} — ${esc(STATUSES[a.status].label)}">
-    <title>${esc(a.name)} — ${esc(STATUSES[a.status].label)}${a.task ? ": " + esc(a.task) : ""}</title>
-    <ellipse class="focus-ring" opacity="0" cx="0" cy="34" rx="58" ry="17" fill="none" stroke="#22d3ee" stroke-width="4" stroke-dasharray="9 7"/>
-    ${shadow(0, 36, 42)}
-    <g class="char-flip" transform="scale(${facing[a.id] || 1} 1)">${character(a, pose, sitting)}</g>
-    ${balloon(a)}
-    ${hidePlate ? "" : namePlate(a, plateY)}
+  const st = STATUSES[a.status];
+  return `<g class="agent pose-${a.status}${walking ? " walking" : ""}" data-agent="${a.id}"
+      data-sort="${depthOf(pos.a, pos.b).toFixed(2)}" data-view="${view}"
+      transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(1.14)"${walking && walks[a.id] ? ` style="--step:${(150 / walks[a.id].speed).toFixed(3)}s"` : ""}
+      tabindex="0" role="button" aria-label="${esc(a.name)} — ${esc(st.label)}">
+    <title>${esc(SHORT[a.id] || a.name)} — ${esc(st.label)}${a.task ? ": " + esc(a.task) : ""}</title>
+    <polygon class="focus-ring" opacity="0" points="0,-8 30,7 0,22 -30,7" fill="none" stroke="#7fb5ad" stroke-width="2.6" stroke-dasharray="7 5"/>
+    <ellipse cx="0" cy="4" rx="21" ry="7" fill="#141c28" opacity=".3"/>
+    <g class="char-flip" transform="scale(${flip} 1)">${character(a, pose, seated, view)}</g>
   </g>`;
 }
 
-/* ================= cena ================= */
-const ROOMS = {
-  dev:   { floor: [[70,330],[330,180],[840,180],[840,548],[70,548]], base:"#2f5fd0", alt:"#386bd9", grid:"#23479c" },
-  qa:    { floor: [[840,180],[1350,180],[1610,330],[1610,548],[840,548]], base:"#9a7bd8", alt:"#a98ae0", grid:"#7a5cbd" },
-  meet:  { floor: [[70,646],[840,646],[840,1040],[330,1040],[70,900]], base:"#d99a5b", alt:"#e2a668", grid:"#b57a3e" },
-  cafe:  { floor: [[840,646],[1610,646],[1610,900],[1350,1040],[840,1040]], base:"#cd784c", alt:"#d9875c", grid:"#a95a36" },
-};
-function floorTexture(id, room) {
-  const xs = room.floor.map(p=>p[0]), ys = room.floor.map(p=>p[1]);
-  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
-  let lines = "";
-  for (let x = x0 - 400; x < x1 + 400; x += 62)
-    lines += `<line x1="${x}" y1="${y1}" x2="${x + (y1-y0)*1.6}" y2="${y0}" stroke="${room.grid}" stroke-width="3" opacity=".55"/>`;
-  for (let x = x0 - 400; x < x1 + 400; x += 62)
-    lines += `<line x1="${x}" y1="${y0}" x2="${x + (y1-y0)*1.6}" y2="${y1}" stroke="${room.grid}" stroke-width="3" opacity=".4"/>`;
-  let speck = "";
-  for (let i = 0; i < 90; i++) {
-    const x = x0 + ((i * 173) % (x1 - x0)), y = y0 + ((i * 97) % (y1 - y0));
-    speck += `<rect x="${x}" y="${y}" width="7" height="4" rx="2" fill="${room.alt}" opacity=".8"/>`;
-  }
-  return `<clipPath id="clip-${id}"><polygon points="${P(room.floor)}"/></clipPath>
-    ${poly(room.floor, room.base)}
-    <g clip-path="url(#clip-${id})">${lines}${speck}
-      <polygon points="${P(room.floor)}" fill="none" stroke="${OUT}" stroke-width="4"/></g>`;
-}
-function sign(x, y, w, h, bg, icon, text, font = 33) {
-  return `<g>
-    <rect x="${x+5}" y="${y+7}" width="${w}" height="${h}" rx="13" fill="#0a1030" opacity=".35"/>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="13" fill="${bg}" stroke="${OUT}" stroke-width="3.6"/>
-    <rect x="${x+7}" y="${y+7}" width="${w-14}" height="${h-14}" rx="9" fill="none" stroke="#ffffff" stroke-width="2.4" opacity=".4"/>
-    <circle cx="${x+17}" cy="${y+16}" r="4" fill="#e2e8f0"/><circle cx="${x+w-17}" cy="${y+16}" r="4" fill="#e2e8f0"/>
-    ${signIcon(icon, x+44, y+h/2)}
-    <text x="${x+w/2+26}" y="${y+h/2+font*0.36}" text-anchor="middle" font-size="${font}" font-weight="900" letter-spacing="1.5" fill="#ffffff" style="text-shadow:none">${text}</text>
-  </g>`;
-}
-function signIcon(icon, cx, cy) {
-  if (icon === "search") return `<circle cx="${cx-4}" cy="${cy-5}" r="13" fill="none" stroke="#fde68a" stroke-width="6"/>
-    <line x1="${cx+6}" y1="${cy+5}" x2="${cx+19}" y2="${cy+19}" stroke="#fde68a" stroke-width="7" stroke-linecap="round"/>`;
-  if (icon === "people") return `<circle cx="${cx-11}" cy="${cy-8}" r="9" fill="#fde68a"/><circle cx="${cx+12}" cy="${cy-8}" r="9" fill="#fff"/>
-    <path d="M${cx-24} ${cy+18} Q${cx-11} ${cy+2} ${cx+2} ${cy+18}Z" fill="#fde68a"/>
-    <path d="M${cx-1} ${cy+18} Q${cx+12} ${cy+2} ${cx+25} ${cy+18}Z" fill="#fff"/>`;
-  if (icon === "cup") return `<g transform="translate(${cx} ${cy+4})">${mug(0, 12, "#fff", 1.55)}</g>`;
-  return `<text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="32" font-weight="900" fill="#7dd3fc" font-family="monospace">${icon}</text>`;
-}
-function rug(pts, fill, border) {
-  const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length, cy = pts.reduce((s,p)=>s+p[1],0)/pts.length;
-  const inner = pts.map(([x,y]) => [cx+(x-cx)*0.84, cy+(y-cy)*0.8]);
-  return `${poly(pts, fill)}${poly(inner, border, 'opacity=".55"')}`;
-}
-function beanbag(x, y, color = "#2563eb") {
-  return `${shadow(x, y+30, 58)}<ellipse cx="${x}" cy="${y}" rx="44" ry="30" fill="${color}" stroke="${OUT}" stroke-width="3.4"/>
-    <ellipse cx="${x-6}" cy="${y-10}" rx="27" ry="16" fill="${shade(color,1.3)}"/>
-    <path d="M${x-38} ${y+8} Q${x} ${y+26} ${x+40} ${y+6}" stroke="${shade(color,0.7)}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-}
-function boxes(x, y) {
-  return `${shadow(x+40, y+52, 62)}${isoBox(x, y, 86, 52, 46, "#d9a066", "#b57a44", "#96622f")}
-    ${isoBox(x+22, y-44, 66, 42, 40, "#e8b07d", "#c98a52", "#a96f3c")}
-    <line x1="${x+55}" y1="${y-44}" x2="${x+55}" y2="${y-4}" stroke="#96622f" stroke-width="5"/>`;
-}
-function testTubes(x, y) {
-  const cols = ["#ec4899","#22d3ee","#a3e635","#facc15"];
-  return `<rect x="${x}" y="${y}" width="118" height="14" rx="5" fill="#7c4a2d" stroke="${OUT}" stroke-width="2.8"/>` +
-    cols.map((c,i) => `<g><rect x="${x+12+i*27}" y="${y-46}" width="16" height="48" rx="7" fill="#e0f2fe" stroke="${OUT}" stroke-width="2.6"/>
-      <rect x="${x+15+i*27}" y="${y-26-(i%3)*6}" width="10" height="${24+(i%3)*6}" rx="4" fill="${c}"/>
-      <circle cx="${x+20+i*27}" cy="${y-38}" r="3" fill="#fff" opacity=".85"/></g>`).join("");
-}
-function sofa(x, y, w = 340) {
-  // x,y = centro da base
-  return `${shadow(x, y+58, w*0.56)}
-    <rect x="${x-w/2}" y="${y-92}" width="${w}" height="104" rx="30" fill="#0f766e" stroke="${OUT}" stroke-width="3.6"/>
-    ${[-1,0,1].map(i=>`<rect x="${x+i*(w/3)-w/6+9}" y="${y-80}" width="${w/3-18}" height="76" rx="20" fill="#14b8a6" stroke="${OUT}" stroke-width="2.6"/>`).join("")}
-    <rect x="${x-w/2-26}" y="${y-52}" width="58" height="104" rx="24" fill="#0d9488" stroke="${OUT}" stroke-width="3.4"/>
-    <rect x="${x+w/2-32}" y="${y-52}" width="58" height="104" rx="24" fill="#0d9488" stroke="${OUT}" stroke-width="3.4"/>
-    <rect x="${x-w/2+22}" y="${y-8}" width="${w-44}" height="48" rx="18" fill="#2dd4bf" stroke="${OUT}" stroke-width="3"/>
-    <line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+38}" stroke="#0f766e" stroke-width="5"/>
-    <rect x="${x-w/2+34}" y="${y-44}" width="52" height="52" rx="13" fill="#f59e0b" stroke="${OUT}" stroke-width="2.8" transform="rotate(-8 ${x-w/2+60} ${y-18})"/>
-    <rect x="${x+w/2-86}" y="${y-44}" width="52" height="52" rx="13" fill="#fb923c" stroke="${OUT}" stroke-width="2.8" transform="rotate(8 ${x+w/2-60} ${y-18})"/>
-    <rect x="${x-w/2+16}" y="${y+48}" width="16" height="20" fill="#5b3a1e"/><rect x="${x+w/2-32}" y="${y+48}" width="16" height="20" fill="#5b3a1e"/>`;
-}
-function coffeeCounter(x, y, w = 330) {
-  let jars = "";
-  for (let i = 0; i < 5; i++)
-    jars += `<g><rect x="${x+150+i*34}" y="${y-34}" width="26" height="34" rx="6" fill="${["#f59e0b","#92400e","#d97706","#78350f","#b45309"][i]}" stroke="${OUT}" stroke-width="2.4"/>
-      <rect x="${x+152+i*34}" y="${y-42}" width="22" height="10" rx="4" fill="#5b3a1e" stroke="${OUT}" stroke-width="2"/></g>`;
-  return `${shadow(x+w/2, y+96, w*0.56)}
-    <rect x="${x+8}" y="${y-118}" width="${w-16}" height="13" rx="6" fill="#7c4a2d" stroke="${OUT}" stroke-width="2.8"/>
-    ${[0,1,2,3].map(i=>mug(x+42+i*46, y-118, ["#f8fafc","#fda4af","#7dd3fc","#fde68a"][i], 0.95)).join("")}
-    <rect x="${x+w-86}" y="${y-152}" width="62" height="36" rx="7" fill="#92400e" stroke="${OUT}" stroke-width="2.8"/>
-    <circle cx="${x+w-66}" cy="${y-134}" r="11" fill="#451a03" stroke="#fbbf24" stroke-width="3"/>
-    <rect x="${x+w-44}" y="${y-142}" width="16" height="16" rx="3" fill="#fbbf24"/>
-    ${isoBox(x, y, w, 58, 82, "#e7c9a3", "#c9a06c", "#a97f4c")}
-    <g><rect x="${x+26}" y="${y-72}" width="74" height="72" rx="11" fill="#1f2937" stroke="${OUT}" stroke-width="3.2"/>
-      <rect x="${x+38}" y="${y-60}" width="50" height="24" rx="6" fill="#374151"/>
-      <circle cx="${x+52}" cy="${y-48}" r="6" fill="#ef4444"/><circle cx="${x+74}" cy="${y-48}" r="6" fill="#4ade80"/>
-      <rect x="${x+50}" y="${y-30}" width="26" height="9" rx="4" fill="#9ca3af"/>
-      ${mug(x+63, y-2, "#fff", 1)}</g>
-    ${jars}
-    ${[0,1,2].map(i=>`<rect x="${x+34+i*104}" y="${y+44}" width="76" height="34" rx="6" fill="#b57a44" stroke="${OUT}" stroke-width="2.4"/>
-      <circle cx="${x+72+i*104}" cy="${y+61}" r="4.4" fill="#5b3a1e"/>`).join("")}`;
-}
-function fridge(x, y) {
-  return `${shadow(x, y+104, 58)}
-    <rect x="${x-50}" y="${y-108}" width="100" height="210" rx="14" fill="#e8eef4" stroke="${OUT}" stroke-width="3.6"/>
-    <line x1="${x-50}" y1="${y-34}" x2="${x+50}" y2="${y-34}" stroke="${OUT}" stroke-width="3.4"/>
-    <rect x="${x+34}" y="${y-92}" width="8" height="42" rx="4" fill="#94a3b8"/>
-    <rect x="${x+34}" y="${y-18}" width="8" height="52" rx="4" fill="#94a3b8"/>
-    <rect x="${x-36}" y="${y-92}" width="30" height="30" rx="4" fill="#f9a8d4" stroke="${OUT}" stroke-width="2.2" transform="rotate(-6 ${x-21} ${y-77})"/>
-    <rect x="${x-6}" y="${y-70}" width="26" height="26" rx="4" fill="#fde68a" stroke="${OUT}" stroke-width="2.2" transform="rotate(5 ${x+7} ${y-57})"/>
-    <rect x="${x-34}" y="${y+6}" width="28" height="28" rx="4" fill="#86efac" stroke="${OUT}" stroke-width="2.2" transform="rotate(4 ${x-20} ${y+20})"/>
-    <circle cx="${x+18}" cy="${y+52}" r="7" fill="#ef4444" stroke="${OUT}" stroke-width="2"/>
-    <circle cx="${x-16}" cy="${y+70}" r="7" fill="#3b82f6" stroke="${OUT}" stroke-width="2"/>`;
-}
-function meetTable(x, y) {
-  return `${shadow(x, y+86, 252)}
-    <path d="M${x-150} ${y+34} L${x-128} ${y+92} L${x-96} ${y+92} L${x-104} ${y+40}Z" fill="#8a5a30" stroke="${OUT}" stroke-width="3"/>
-    <path d="M${x+150} ${y+34} L${x+128} ${y+92} L${x+96} ${y+92} L${x+104} ${y+40}Z" fill="#8a5a30" stroke="${OUT}" stroke-width="3"/>
-    <ellipse cx="${x}" cy="${y+22}" rx="242" ry="80" fill="#a96f3c" stroke="${OUT}" stroke-width="3.6"/>
-    <ellipse cx="${x}" cy="${y+8}" rx="242" ry="80" fill="#d99a5b" stroke="${OUT}" stroke-width="3.6"/>
-    <ellipse cx="${x}" cy="${y+2}" rx="206" ry="62" fill="#e8b07d"/>
-    ${laptop(x-128, y+16)}${laptop(x+132, y+20, "#475569")}
-    ${paperStack(x-38, y+34)}${paperStack(x+52, y-8)}
-    ${plant(x+4, y-6, 0.62)}
-    ${mug(x-196, y+30, "#fff", 1)}${mug(x+198, y+34, "#fda4af", 1)}`;
-}
-function deskFront(x, y, screen, glyph = "") {
-  // frente da mesa: fica na frente do agente sentado (profundidade)
-  return `<g>
-    ${deskTop(x, y)}
-    ${monitor(x - 18, y - 4, 104, screen, glyph)}
-    ${keyboard(x + 44, y + 8)}
-    ${mug(x + 82, y + 2, "#f8fafc", 0.9)}
-    ${paperStack(x - 82, y + 12)}
-  </g>`;
-}
-
-const SLOTS = {
-  trabalhando: [ // mesas: fileira de tras e da frente, longe da parede
-    {x:208,y:356,desk:1},{x:452,y:346,desk:1},{x:662,y:356,desk:1},
-    {x:300,y:492,desk:1},{x:545,y:482,desk:1},{x:715,y:492,desk:1},
+/* lugares em pé por status (ordem = preferência) */
+const SPOTS = {
+  aguardando: [ // whiteboard / reunião (nordeste) e centro
+    { a: 13.7, b: 2.2, pose: "apresentando", flip: 1 },
+    { a: 16.6, b: 4.9, pose: "aguardando", flip: -1 },
+    { a: 12.7, b: 3.4, pose: "aguardando", flip: 1 },
+    { a: 17.3, b: 3.1, pose: "aguardando", flip: -1 },
+    { a: 13.9, b: 4.6, pose: "aguardando", flip: 1 },
+    { a: 11.6, b: 4.8, pose: "aguardando", flip: 1 },
+    { a: 15.0, b: 5.9, pose: "aguardando", flip: -1 },
+    { a: 12.2, b: 6.2, pose: "aguardando", flip: 1 },
+    { a: 16.1, b: 3.8, pose: "aguardando", flip: -1 },
+    { a: 11.0, b: 7.2, pose: "aguardando", flip: 1 },
+    { a: 14.4, b: 7.6, pose: "aguardando", flip: -1 },
+    { a: 10.9, b: 5.4, pose: "aguardando", flip: 1 },
+    { a: 13.2, b: 6.8, pose: "aguardando", flip: -1 },
+    { a: 12.6, b: 8.2, pose: "aguardando", flip: 1 },
+    { a: 15.8, b: 6.2, pose: "aguardando", flip: -1 },
+    { a: 10.6, b: 8.6, pose: "aguardando", flip: 1 },
   ],
-  aguardando: [ // em pe no piso livre, na frente das mesas de QA
-    {x:965,y:442},{x:1195,y:422},{x:1425,y:442},
-    {x:1035,y:512},{x:1285,y:502},{x:1505,y:512},
+  bloqueado: [ // diante da mesa de coordenação e perto da reunião
+    { a: 5.0, b: 11.0, pose: "bloqueado", flip: -1 },
+    { a: 5.1, b: 12.5, pose: "bloqueado", flip: -1 },
+    { a: 5.0, b: 14.0, pose: "bloqueado", flip: -1 },
+    { a: 5.9, b: 11.7, pose: "bloqueado", flip: -1 },
+    { a: 5.9, b: 13.3, pose: "bloqueado", flip: -1 },
+    { a: 12.6, b: 5.0, pose: "bloqueado", flip: 1 },
+    { a: 17.5, b: 4.8, pose: "bloqueado", flip: -1 },
+    { a: 7.5, b: 10.2, pose: "bloqueado", flip: -1 },
+    { a: 7.5, b: 12.6, pose: "bloqueado", flip: -1 },
+    { a: 11.0, b: 6.9, pose: "bloqueado", flip: 1 },
+    { a: 16.2, b: 7.2, pose: "bloqueado", flip: -1 },
+    { a: 10.5, b: 8.3, pose: "bloqueado", flip: 1 },
+    { a: 18.1, b: 8.2, pose: "bloqueado", flip: -1 },
+    { a: 6.6, b: 9.6, pose: "bloqueado", flip: -1 },
+    { a: 7.4, b: 14.6, pose: "bloqueado", flip: -1 },
+    { a: 15.0, b: 5.6, pose: "bloqueado", flip: -1 },
   ],
-  bloqueado: [ // ao redor da mesa de reuniao
-    {x:252,y:872},{x:668,y:872},{x:330,y:982,sitting:1},
-    {x:588,y:982,sitting:1},{x:458,y:998,sitting:1},
-  ],
-  concluido: [ // comemorando no piso do Cafe
-    {x:968,y:985},{x:1088,y:842},{x:1508,y:852},{x:928,y:848},
-  ],
-  livre: [ // sofa alinhado + em pe com cafe
-    {x:1272,y:916,sitting:1,pose:"cafe"},{x:1412,y:916,sitting:1,pose:"cafe"},
-    {x:945,y:820,pose:"cafe"},{x:1185,y:985,pose:"cafe"},
-    {x:920,y:972,pose:"cafe"},{x:1182,y:988,pose:"cafe"},{x:1532,y:972,pose:"cafe"},
+  cafe: [ // canto café (sudeste) e arredores
+    { a: 19.4, b: 11.0, flip: 1 },
+    { a: 20.9, b: 15.0, sitting: true, flip: -1 },
+    { a: 18.3, b: 11.7, flip: 1 },
+    { a: 16.9, b: 8.5, flip: 1 },
+    { a: 20.7, b: 13.3, flip: -1 },
+    { a: 18.9, b: 14.3, sitting: true, flip: 1 },
+    { a: 17.3, b: 10.4, flip: 1 },
+    { a: 21.8, b: 14.9, flip: -1 },
+    { a: 19.1, b: 12.7, flip: 1 },
+    { a: 18.7, b: 15.3, sitting: true, flip: 1 },
+    { a: 20.4, b: 11.9, flip: -1 },
+    { a: 16.3, b: 15.7, flip: 1 },
+    { a: 21.7, b: 10.1, flip: -1 },
+    { a: 18.3, b: 9.3, flip: 1 },
+    { a: 15.4, b: 8.0, flip: 1 },
+    { a: 21.9, b: 16.1, flip: -1 },
+    { a: 17.6, b: 11.3, flip: 1 },
+    { a: 19.9, b: 9.1, flip: -1 },
   ],
 };
-/* Grade de lotacao: pior caso (14 agentes numa sala so). Pontos fixos sobre o
-   piso, fileiras desencontradas para o balao nao cobrir o vizinho. */
-function gridSlots(x0, rowsY, step = 104, cols = 7) {
-  const out = [];
-  rowsY.forEach((y, r) => {
-    for (let c = 0; c < cols; c++)
-      out.push({ x: x0 + c * step + (r % 2) * (step / 2), y, scale: 0.82 });
-  });
-  return out;
+function cubicleBounds(post) {
+  const r = deskRect(post), c = chairSpot(post);
+  return {
+    a1: Math.min(r.a, c.a - 0.45), a2: Math.max(r.a + r.w, c.a + 0.45),
+    b1: Math.min(r.b, c.b - 0.45), b2: Math.max(r.b + r.d, c.b + 0.45),
+  };
 }
-const GRIDS = {
-  trabalhando: gridSlots(150, [392, 512]),
-  aguardando:  gridSlots(920, [392, 512]),
-  bloqueado:   gridSlots(150, [862, 992]),
-  cafe:        gridSlots(920, [862, 992]),
-};
-const GRID_LIMIT = { trabalhando: 6, aguardando: 6, bloqueado: 5, cafe: 7 };
-
-let prevSlots = {}; // id -> chave do lugar ocupado (estabilidade: so anda quem muda)
 function computeLayout() {
   const byStatus = {};
   for (const a of agents) (byStatus[a.status] = byStatus[a.status] || []).push(a);
-  const cafeList = [...(byStatus.concluido || []), ...(byStatus.livre || [])];
-  const gridMode = {
-    trabalhando: (byStatus.trabalhando || []).length > GRID_LIMIT.trabalhando,
-    aguardando: (byStatus.aguardando || []).length > GRID_LIMIT.aguardando,
-    bloqueado: (byStatus.bloqueado || []).length > GRID_LIMIT.bloqueado,
-    cafe: cafeList.length > GRID_LIMIT.cafe,
-  };
-  // pools de lugares por sala; cada lugar tem chave estavel
-  const pools = {};
-  for (const cat of ["trabalhando", "aguardando", "bloqueado"]) {
-    pools[cat] = gridMode[cat]
-      ? GRIDS[cat].map((g, i) => ({ key: `grid:${cat}:${i}`, x: g.x, y: g.y, scale: g.scale,
-          sitting: false, pose: cat === "trabalhando" ? "laptop" : cat, desk: null }))
-      : SLOTS[cat].map((sl, i) => sl.desk
-          ? { key: `${cat}:${i}`, x: sl.x - 6, y: sl.y - 16, scale: 0.96, sitting: true,
-              pose: "trabalhando", desk: { x: sl.x, y: sl.y }, plateY: 60 }
-          : { key: `${cat}:${i}`, x: sl.x, y: sl.y, scale: sl.scale || 1,
-              sitting: !!sl.sitting, pose: sl.pose || cat, desk: null,
-              plateY: sl.sitting ? 44 : 56 });
+  const map = {}, nextSlots = {}, takenPos = [];
+  const farEnough = (a, b) => takenPos.every((p) => Math.hypot(p.a - a, p.b - b) >= 1.02);
+  // trabalhando: cada um na própria mesa
+  for (const a of byStatus.trabalhando || []) {
+    const post = POSTS[a.id];
+    if (!post) continue;
+    const c = chairSpot(post);
+    const view = (post.facing === "NO" || post.facing === "NE") ? "back" : "front";
+    const flip = (post.facing === "NO" || post.facing === "SO") ? -1 : 1;
+    map[a.id] = { a: c.a, b: c.b, pose: "trabalhando", sitting: true, view, flip, key: `mesa:${a.id}` };
+    nextSlots[a.id] = map[a.id].key;
+    takenPos.push(c);
   }
-  pools.cafe = gridMode.cafe
-    ? GRIDS.cafe.map((g, i) => ({ key: `grid:cafe:${i}`, x: g.x, y: g.y, scale: g.scale,
-        sitting: false, pose: null, desk: null }))
-    : [
-        ...SLOTS.concluido.map((sl, i) => ({ key: `cafe:c${i}`, x: sl.x, y: sl.y,
-          scale: sl.scale || 1, sitting: !!sl.sitting, pose: "concluido", desk: null,
-          plateY: 56, prefer: "concluido" })),
-        ...SLOTS.livre.map((sl, i) => ({ key: `cafe:l${i}`, x: sl.x, y: sl.y,
-          scale: sl.scale || 1, sitting: !!sl.sitting, pose: sl.pose || "cafe", desk: null,
-          plateY: sl.sitting ? 44 : 56, prefer: "livre" })),
-      ];
-  const categories = {
-    trabalhando: byStatus.trabalhando || [],
-    aguardando: byStatus.aguardando || [],
-    bloqueado: byStatus.bloqueado || [],
-    cafe: cafeList,
-  };
-  const map = {}, nextSlots = {};
-  for (const [cat, list] of Object.entries(categories)) {
-    const pool = pools[cat], taken = new Set(), assigned = new Map();
-    // 1) quem ja estava num lugar desta sala mantem o lugar
-    for (const a of list) {
-      const spot = pool.find((sp) => sp.key === prevSlots[a.id] && !taken.has(sp.key));
-      if (spot) { assigned.set(a.id, spot); taken.add(spot.key); }
+  const groups = [
+    ["aguardando", byStatus.aguardando || []],
+    ["bloqueado", byStatus.bloqueado || []],
+    ["cafe", [...(byStatus.concluido || []), ...(byStatus.livre || [])]],
+  ];
+  for (const [cat, list] of groups) {
+    const pool = SPOTS[cat].map((s, i) => ({ ...s, key: `${cat}:${i}` }));
+    const used = new Set(), assigned = new Map();
+    for (const a of list) { // mantém o lugar se já estava nele
+      const spot = pool.find((sp) => sp.key === prevSlots[a.id] && !used.has(sp.key) && farEnough(sp.a, sp.b));
+      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
     }
-    // 2) recem-chegados pegam lugar livre (preferindo o da sua pose no Cafe)
     for (const a of list) {
       if (assigned.has(a.id)) continue;
-      const spot = pool.find((sp) => !taken.has(sp.key) && (!sp.prefer || sp.prefer === a.status))
-        || pool.find((sp) => !taken.has(sp.key));
-      if (spot) { assigned.set(a.id, spot); taken.add(spot.key); }
+      const spot = pool.find((sp) => !used.has(sp.key) && farEnough(sp.a, sp.b))
+        || pool.find((sp) => !used.has(sp.key));
+      if (spot) { assigned.set(a.id, spot); used.add(spot.key); takenPos.push(spot); }
     }
     for (const a of list) {
       const spot = assigned.get(a.id);
       if (!spot) continue;
+      const pose = cat === "cafe" ? (a.status === "concluido" ? "concluido" : "cafe") : spot.pose;
+      map[a.id] = { a: spot.a, b: spot.b, pose, sitting: !!spot.sitting,
+                    view: "front", flip: spot.flip || 1, key: spot.key };
       nextSlots[a.id] = spot.key;
-      map[a.id] = { ...spot,
-        pose: cat === "cafe" && gridMode.cafe
-          ? (a.status === "concluido" ? "concluido" : "cafe") : spot.pose };
     }
   }
   prevSlots = nextSlots;
-  return { map, gridMode };
+  return map;
 }
 
+/* ================= cena ================= */
+function tileFill(a, b) {
+  const ca = a + 0.5, cb = b + 0.5;
+  if (ca >= 8 && ca < 10 && cb >= 2) return "#5b6f89";                    // corredor
+  if (cb >= 12 && cb < 13 && ca >= 5.5 && ca < 8) return "#5b6f89";       // ramal coordenação
+  if (ca >= 0.5 && ca < 5.5 && cb >= 9.5 && cb < 15.5) {                 // tapete
+    const edge = ca < 1.5 || ca >= 4.5 || cb < 10.5 || cb >= 14.5;
+    return edge ? "#46507a" : "#59628f";
+  }
+  if (ca >= 18 && cb >= 10) return (a + b) % 2 ? "#c2b096" : "#cbb69c";   // café, tom quente
+  const h = (a * 7 + b * 13) % 5;
+  return h < 3 ? "#cbbda3" : "#bfae93";
+}
+function floorSVG() {
+  let out = "";
+  // espessura da laje nas bordas frontais
+  const sw1 = iso(0, GB), sw2 = iso(GA, GB), se2 = iso(GA, 0);
+  out += poly([sw1, sw2, { x: sw2.x, y: sw2.y + 24 }, { x: sw1.x, y: sw1.y + 24 }], "#6d6154");
+  out += poly([sw2, se2, { x: se2.x, y: se2.y + 24 }, { x: sw2.x, y: sw2.y + 24 }], "#5d5247");
+  for (let b = 0; b < GB; b++) for (let a = 0; a < GA; a++) {
+    const c1 = iso(a, b), c2 = iso(a + 1, b), c3 = iso(a + 1, b + 1), c4 = iso(a, b + 1);
+    out += `<polygon points="${P([c1, c2, c3, c4])}" fill="${tileFill(a, b)}" stroke="#93876f" stroke-width="1.4"/>`;
+  }
+  // filetes e linha central tracejada do corredor
+  const line = (a1, b1, a2, b2, color, w, dash = "") => {
+    const p1 = iso(a1, b1), p2 = iso(a2, b2);
+    return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+  };
+  out += line(8, 2, 8, 17, "#a9bfd1", 2.6) + line(10, 2, 10, 17, "#a9bfd1", 2.6);
+  out += line(9, 2.3, 9, 16.8, "#a9bfd1", 2.6, "17 11");
+  out += line(5.5, 12, 8, 12, "#a9bfd1", 2.2) + line(5.5, 13, 8, 13, "#a9bfd1", 2.2);
+  out += line(8, 2, 10, 2, "#a9bfd1", 2.6);
+  return out;
+}
+function wallsSVG() {
+  let out = "";
+  out += isoWall(0, 0, GA, 0, WALL_H, "#cfe0d2", "#e6efe4");   // parede NE
+  out += isoWall(0, 0, 0, GB, WALL_H, "#b9cfc0", "#d8e6da");   // parede NO
+  const skirt = (a1, b1, a2, b2) => {
+    const p1 = iso(a1, b1), p2 = iso(a2, b2);
+    return `<line x1="${p1.x}" y1="${p1.y - 9}" x2="${p2.x}" y2="${p2.y - 9}" stroke="#9db4a4" stroke-width="9"/>`;
+  };
+  out += skirt(0, 0, GA, 0) + skirt(0, 0, 0, GB);
+  // relógio na parede NO
+  const cp = iso(0, 6.4);
+  const now = new Date();
+  const secA = now.getSeconds() * 6, minA = now.getMinutes() * 6 + secA / 60;
+  const hourA = (now.getHours() % 12) * 30 + minA / 12;
+  out += `<g transform="translate(${cp.x + 26} ${cp.y - 40})">
+    <circle r="15" fill="#eceade" stroke="#4a3f30" stroke-width="3.4"/>
+    <line class="clock-hour" style="transform-origin:0 0;--a0:${hourA}deg" x1="0" y1="0" x2="0" y2="-7.6" stroke="#2c313a" stroke-width="2.6"/>
+    <line class="clock-minute" style="transform-origin:0 0;--a0:${minA - 90}deg" x1="0" y1="0" x2="10.4" y2="0" stroke="#2c313a" stroke-width="2"/>
+    <line class="clock-second" style="transform-origin:0 0;--a0:${secA}deg" x1="0" y1="3.6" x2="0" y2="-11.4" stroke="#a85f45" stroke-width="1.3"/>
+    <circle r="1.9" fill="#4a3f30"/></g>`;
+  // placa da área de coordenação na parede NO
+  out += `<g transform="matrix(0.894 -0.447 0 1 ${iso(0, 14.6).x} ${iso(0, 14.6).y - 52})">
+    ${R(0, 0, 168, 30, "#2e3542", `stroke="${OUT}" stroke-width="2.4"`)}
+    <text x="84" y="20.5" text-anchor="middle" font-size="16.5" font-weight="700" letter-spacing="3.4" fill="#d7e1ea" font-family="monospace">COORDENAÇÃO</text></g>`;
+  return out;
+}
+function whiteboardEntity() {
+  // quadro em cavalete perto da parede NE, virado p/ o corredor
+  const a0 = 13.9, b0 = 1.15, w = 150, h = 62, z = 20;
+  const p1 = iso(a0, b0), p2 = iso(a0 + 2.35, b0);
+  let svg = shadowAt(a0 + 1.17, b0 + 0.25, 62, 0.3);
+  svg += `<line x1="${p1.x + 14}" y1="${p1.y - z}" x2="${p1.x + 4}" y2="${p1.y + 4}" stroke="#5d6a76" stroke-width="4"/>
+          <line x1="${p2.x - 14}" y1="${p2.y - z}" x2="${p2.x - 4}" y2="${p2.y + 4}" stroke="#5d6a76" stroke-width="4"/>
+          ${R(p1.x, p1.y + 2, 7, 5, "#2c313a")}${R(p2.x - 7, p2.y + 2, 7, 5, "#2c313a")}`;
+  let inner = R(0, 0, w, h, "#eceade", `stroke="#7c8894" stroke-width="4"`);
+  inner += R(12, 11, 30, 19, "#dfe5ea", `stroke="#5b6f89" stroke-width="2.4"`) +
+    R(58, 11, 30, 19, "#e7dfd2", `stroke="#b08968" stroke-width="2.4"`) +
+    R(104, 11, 30, 19, "#dde6da", `stroke="#63915f" stroke-width="2.4"`) +
+    `<path d="M42 20.5 h13 M88 20.5 h13" stroke="#5b6f89" stroke-width="2.6"/>` +
+    `<path d="M51 16 l6 4.5 l-6 4.5 M97 16 l6 4.5 l-6 4.5" stroke="#5b6f89" stroke-width="2.4" fill="none"/>` +
+    R(12, 39, 52, 4, "#9aa3ad") + R(12, 47, 38, 4, "#b9b2a2") +
+    [0.4, 0.75, 0.55].map((v, i) => R(96 + i * 14, 54 - v * 18, 9, v * 18, ["#5b6f89", "#b08968", "#63915f"][i])).join("");
+  svg += `<g transform="matrix(0.894 0.447 0 1 ${p1.x} ${p1.y - z - h})">${inner}</g>`;
+  return svg;
+}
+function coffeeEntities() {
+  const out = [];
+  const push = (a, b, svg) => out.push({ d: depthOf(a, b), svg: `<g data-sort="${depthOf(a, b).toFixed(2)}">${svg}</g>` });
+  // balcão em L + máquina + xícaras
+  let counter = shadowAt(21.85, 12.1, 76, 0.3) +
+    isoBox(21.2, 10.2, 1.3, 3.8, 38, "#8a7260", "#6e5a49", "#5d4c3d") +
+    isoBox(19.9, 13.1, 1.3, 0.95, 38, "#8a7260", "#6e5a49", "#5d4c3d");
+  counter += isoBox(21.42, 10.55, 0.85, 0.85, 30, "#3a4354", "#333b47", "#262e3a", 38);
+  const mp = iso(21.85, 11.4);
+  counter += `<rect class="led-blink" x="${mp.x - 3}" y="${mp.y - 38 - 24}" width="5" height="5" fill="#e05a4e"/>` +
+    R(mp.x - 9, mp.y - 38 - 14, 18, 4, "#c0c8d2") + mug(mp.x, mp.y - 38 - 2, "#e8e2d4", 0.95);
+  const c1 = iso(21.7, 12.6), c2 = iso(21.6, 13.5), c3 = iso(20.5, 13.55);
+  counter += mug(c1.x, c1.y - 38, "#d8c9a3", 0.9) + mug(c2.x, c2.y - 38, "#e8e2d4", 0.9) +
+    mug(c3.x, c3.y - 38, "#9fb4a8", 0.9);
+  counter += isoBox(21.55, 12.95, 0.5, 0.5, 17, "#b08968", "#9a7a52", "#7d6242", 38); // pote
+  push(21.85, 12.1, counter);
+  // placa CAFÉ sobre o balcão
+  const sp = iso(19.8, 8.9);
+  push(19.8, 8.9, `<line x1="${sp.x - 34}" y1="${sp.y - 66}" x2="${sp.x - 34}" y2="${sp.y - 8}" stroke="#5d4630" stroke-width="3.4"/>
+    <line x1="${sp.x + 34}" y1="${sp.y - 66}" x2="${sp.x + 34}" y2="${sp.y - 8}" stroke="#5d4630" stroke-width="3.4"/>
+    <g transform="matrix(0.894 0.447 0 1 ${sp.x - 52} ${sp.y - 96})">
+      ${R(0, 0, 116, 30, "#2e3542", `stroke="${OUT}" stroke-width="2.4"`)}
+      <text x="58" y="21" text-anchor="middle" font-size="18" font-weight="700" letter-spacing="5" fill="#d8c9a3" font-family="monospace">CAFÉ</text></g>`);
+  // geladeira
+  push(20.8, 9.95, shadowAt(20.8, 9.95, 34) + isoBox(20.3, 9.5, 1.0, 0.9, 66, "#9fabb7", "#8b98a5", "#788695") +
+    (() => { const p = iso(21.3, 9.95); return `<line x1="${p.x - 22}" y1="${p.y - 42}" x2="${p.x + 16}" y2="${p.y - 23}" stroke="${OUT}" stroke-width="2.4"/>` +
+      R(p.x + 8, p.y - 58, 3.4, 18, "#4a5560") + R(p.x - 16, p.y - 56, 13, 16, "#e8e2d4", `stroke="${OUT}" stroke-width="1.6"`); })());
+  // mesinha redonda + cadeiras
+  const tp = iso(19.9, 14.35);
+  push(19.9, 14.35, `${shadowAt(19.9, 14.35, 42)}
+    <rect x="${tp.x - 4}" y="${tp.y - 26}" width="8" height="26" fill="#5d4630"/>
+    <ellipse cx="${tp.x}" cy="${tp.y - 26}" rx="44" ry="17" fill="#7d5636" stroke="${OUT}" stroke-width="2.2"/>
+    <ellipse cx="${tp.x}" cy="${tp.y - 30}" rx="44" ry="17" fill="#9c6c44" stroke="${OUT}" stroke-width="2.2"/>
+    ${mug(tp.x - 18, tp.y - 32, "#e8e2d4", 0.92)}${mug(tp.x + 17, tp.y - 29, "#d8c9a3", 0.92)}`);
+  push(18.9, 14.3, visitorChair(18.9, 14.3, "SE"));
+  push(20.9, 15.0, visitorChair(20.9, 15.0, "NO"));
+  // sofá
+  push(18.9, 15.1, shadowAt(18.9, 15.1, 62, 0.3) +
+    isoBox(17.9, 14.75, 2.1, 0.95, 26, "#718576", "#5f7263", "#4a5c4f") +
+    isoBox(17.9, 15.35, 2.1, 0.35, 44, "#5f7263", "#4a5c4f", "#3d4c41") +
+    isoBox(17.9, 14.75, 0.35, 0.95, 38, "#667a6a", "#55685a", "#46584b") +
+    isoBox(19.65, 14.75, 0.35, 0.95, 38, "#667a6a", "#55685a", "#46584b"));
+  // banquetas junto ao balcão
+  for (const [a, b] of [[20.55, 11.15], [20.55, 12.45]]) {
+    const p = iso(a, b);
+    push(a, b, `${shadowAt(a, b, 19)}
+      <line x1="${p.x}" y1="${p.y - 4}" x2="${p.x}" y2="${p.y - 27}" stroke="#3a3f4a" stroke-width="4.4"/>
+      <ellipse cx="${p.x}" cy="${p.y - 29}" rx="17" ry="7.4" fill="#7d5636" stroke="${OUT}" stroke-width="2"/>
+      <ellipse cx="${p.x}" cy="${p.y - 32}" rx="17" ry="7.4" fill="#9c6c44" stroke="${OUT}" stroke-width="2"/>`);
+  }
+  return out;
+}
+function decorEntities() {
+  const out = [];
+  const push = (a, b, svg) => out.push({ d: depthOf(a, b), svg: `<g data-sort="${depthOf(a, b).toFixed(2)}">${svg}</g>` });
+  // arquivos na parede NE / centro-norte
+  push(12.65, 0.65, cabinet(12.25, 0.3, 0.85, 0.7, 58));
+  push(17.65, 0.65, cabinet(17.25, 0.3, 0.85, 0.7, 48));
+  push(10.45, 0.65, cabinet(9.9, 0.3, 1.1, 0.7, 52));
+  push(11.35, 0.85, plant(11.35, 0.85, 1));
+  // mesa de apoio da reunião
+  push(15.1, 5.3, shadowAt(15.1, 5.3, 48, 0.3) +
+    isoBox(14.35, 4.85, 1.5, 0.9, 32, "#c08a5c", "#9c6c44", "#7d5636") +
+    paperAt(14.85, 5.25, 32) + paperAt(15.45, 5.4, 32));
+  // sala de coordenação: arquivo, planta, visitantes, divisória parcial
+  push(0.95, 10.35, cabinet(0.5, 9.95, 0.9, 0.8, 56));
+  push(0.85, 15.55, plant(0.85, 15.55, 1.08));
+  push(4.35, 11.15, visitorChair(4.35, 11.15, "NO"));
+  push(4.55, 13.95, visitorChair(4.55, 13.95, "NO"));
+  out.push({ d: depthOf(5.5, 10.7), svg: `<g data-sort="${depthOf(5.5, 10.7).toFixed(2)}">${isoWall(5.5, 9.5, 5.5, 12, 42, "#79ada4", "#c4dcd2")}</g>` });
+  // plantas restantes (máx. 4 no andar)
+  push(22.25, 15.9, plant(22.25, 15.9, 1.02));
+  push(22.35, 0.85, plant(22.35, 0.85, 0.94));
+  // caixas / servidor no centro-oeste livre
+  push(2.2, 7.6, shadowAt(2.2, 7.6, 40, 0.3) +
+    isoBox(1.75, 7.2, 0.95, 0.8, 34, "#b5966f", "#9a7a52", "#7d6242") +
+    isoBox(1.95, 7.32, 0.7, 0.6, 28, "#c2a37a", "#a98a64", "#8f7350", 34));
+  push(6.9, 8.3, shadowAt(6.9, 8.3, 32, 0.3) +
+    isoBox(6.55, 7.95, 0.72, 0.72, 72, "#333c49", "#2c3644", "#232b36") +
+    [0, 1, 2, 3].map((i) => {
+      const p = iso(7.27, 8.31);
+      return `<rect class="led-blink" style="animation-delay:${i * 0.43}s" x="${p.x - 14}" y="${p.y - 62 + i * 15}" width="4.4" height="4.4" fill="${i % 2 ? "#e0a83c" : "#57c46a"}"/>` +
+        R(p.x - 6, p.y - 62 + i * 15, 15, 3, "#171d26");
+    }).join(""));
+  return out;
+}
 function sceneSVG() {
-  const { map, gridMode } = computeLayout();
-  layout = map;
-  const entities = []; // {y, svg} ordenado por profundidade
-  for (const a of agents) {
-    const t = map[a.id];
-    const pos = positions[a.id] || { x: t.x, y: t.y };
-    const walking = !!walks[a.id];
-    if (t.desk) {
-      entities.push({ y: t.desk.y + 2, svg: `<g data-sort="${t.desk.y + 2}">${chair(t.desk.x + 108, t.desk.y + 6, "#2b3a55")}</g>` });
-      entities.push({ y: t.desk.y + 42, svg: `<g data-sort="${t.desk.y + 42}">${deskFront(t.desk.x, t.desk.y, "#1e3a8a")}</g>` });
+  const entities = [];
+  const push = (d, svg) => entities.push({ d, svg: `<g data-sort="${d.toFixed(2)}">${svg}</g>` });
+  for (const e of decorEntities()) entities.push(e);
+  for (const e of coffeeEntities()) entities.push(e);
+  entities.push({ d: depthOf(15.1, 1.4), svg: `<g data-sort="${depthOf(15.1, 1.4).toFixed(2)}">${whiteboardEntity()}</g>` });
+  for (const [id, post] of Object.entries(POSTS)) {
+    // divisórias nos dois lados do fundo (NO e NE) do cubículo
+    if (!post.director) {
+      const bd = cubicleBounds(post);
+      push(depthOf(bd.a1, post.b), isoWall(bd.a1, bd.b1, bd.a1, bd.b2, PART_H, "#79ada4", "#c4dcd2"));
+      push(depthOf(post.a, bd.b1), isoWall(bd.a1, bd.b1, bd.a2, bd.b1, PART_H, "#a7c6bc", "#c4dcd2"));
     }
-    entities.push({ y: pos.y + 36, svg: agentGroup(a, pos.x, pos.y,
-      walking ? "andando" : t.pose, walking ? false : t.sitting,
-      t.scale || 1, t.plateY || 56) });
+    const c = chairSpot(post);
+    const chairOff = post.facing === "NO" ? 0.22 : -0.22;
+    push(depthOf(c.a, c.b) + chairOff, officeChair(c.a, c.b, post.facing, !!post.director));
+    push(depthOf(post.a, post.b) + 0.08, deskEntity(id, post));
   }
-  // mesas vazias de QA atrás de quem aguarda (cenário)
-  if (!gridMode.aguardando) {
-    const qaDesks = [[1062,352],[1292,342],[1502,356]].map(([x,y]) =>
-      `<g>${chair(x+104,y+8,"#4c3a6e")}${deskTop(x,y,186)}${monitor(x-14,y-4,98,"#3b0764","✕")}${keyboard(x+42,y+8)}${mug(x+78,y+2,"#fda4af",0.9)}</g>`).join("");
-    entities.push({ y: 394, svg: `<g data-sort="394">${qaDesks}</g>` });
+  for (const a of agents) {
+    const t = layout[a.id];
+    if (!t) continue;
+    const pos = positions[a.id] || { a: t.a, b: t.b };
+    const walking = !!walks[a.id];
+    const view = walking ? (walks[a.id].view || "front") : t.view;
+    const flip = walking ? (facing[a.id] || 1) : t.flip;
+    entities.push({ d: depthOf(pos.a, pos.b),
+      svg: agentGroup(a, pos, walking ? "andando" : t.pose, walking ? false : t.sitting, view, flip) });
   }
-  if (gridMode.trabalhando) { // mesas vazias atras da grade
-    const devDesks = [[240,330],[470,322],[690,330]].map(([x,y]) =>
-      `<g>${chair(x+104,y+8,"#2b3a55")}${deskTop(x,y,186)}${monitor(x-14,y-4,98,"#1e3a8a")}${keyboard(x+42,y+8)}</g>`).join("");
-    entities.push({ y: 372, svg: `<g data-sort="372">${devDesks}</g>` });
-  }
-  if (!gridMode.bloqueado) entities.push({ y: 886, svg: `<g data-sort="886">${meetTable(458, 868)}</g>` });
-  entities.sort((p, q) => p.y - q.y);
-
-  return `<svg id="office-svg" viewBox="0 0 1680 1090" width="1680" height="1090" role="img"
-      aria-label="Escritório isométrico com quatro salas: Desenvolvimento, Revisão e QA, Reunião e Café">
-    <defs>
-      <linearGradient id="wallDev" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#e6eefb"/><stop offset="1" stop-color="#bcd2f2"/></linearGradient>
-      <linearGradient id="wallQa" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#f1eafd"/><stop offset="1" stop-color="#d9c8f7"/></linearGradient>
-      <linearGradient id="wallWarm" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#f7e8d2"/><stop offset="1" stop-color="#ecd3ae"/></linearGradient>
-    </defs>
-
-    ${shadow(840, 1072, 760, 34, 0.5)}
-    ${poly([[70,900],[330,1040],[1350,1040],[1610,900],[1610,938],[1350,1078],[330,1078],[70,938]], "#101c44")}
-    ${poly([[70,330],[70,938],[70,900]], "#16235a")}
-
-    <!-- paredes do fundo -->
-    ${poly([[70,330],[70,195],[330,45],[840,45],[840,180],[330,180]], "url(#wallDev)")}
-    ${poly([[70,330],[70,195],[330,45],[330,180]], "#a9c2e8")}
-    ${poly([[840,45],[1350,45],[1610,195],[1610,330],[1350,180],[840,180]], "url(#wallQa)")}
-    ${poly([[1350,45],[1610,195],[1610,330],[1350,180]], "#c9b3f0")}
-    ${[86,116,146].map(y=>`<line x1="338" y1="${y}" x2="832" y2="${y}" stroke="#9db9e4" stroke-width="3" opacity=".6"/>
-      <line x1="848" y1="${y}" x2="1342" y2="${y}" stroke="#c4aef0" stroke-width="3" opacity=".6"/>`).join("")}
-
-    <!-- pisos de cima -->
-    ${floorTexture("dev", ROOMS.dev)}
-    ${floorTexture("qa", ROOMS.qa)}
-    ${rug([[150,530],[420,442],[760,442],[760,538],[150,538]], "#1d4ed8", "#3b82f6")}
-    ${rug([[920,538],[920,448],[1260,448],[1530,530],[1530,538]], "#7c5cbd", "#a78bfa")}
-
-    <!-- parede divisória das salas de baixo -->
-    ${poly([[70,646],[70,548],[840,548],[840,646]], "url(#wallWarm)")}
-    ${poly([[840,548],[1610,548],[1610,646],[840,646]], "url(#wallWarm)")}
-    <rect x="70" y="548" width="1540" height="14" fill="#c9a06c" stroke="${OUT}" stroke-width="3"/>
-    ${[584,612].map(y=>`<line x1="78" y1="${y}" x2="1602" y2="${y}" stroke="#dcbd8f" stroke-width="3"/>`).join("")}
-    <g><rect x="796" y="556" width="88" height="90" rx="6" fill="#8a5a30" stroke="${OUT}" stroke-width="3.4"/>
-      <rect x="808" y="568" width="64" height="34" rx="5" fill="#a96f3c" stroke="${OUT}" stroke-width="2.4"/>
-      <rect x="808" y="610" width="64" height="26" rx="5" fill="#a96f3c" stroke="${OUT}" stroke-width="2.4"/>
-      <circle cx="868" cy="604" r="5" fill="#fbbf24" stroke="${OUT}" stroke-width="2"/></g>
-
-    <!-- pisos de baixo -->
-    ${floorTexture("meet", ROOMS.meet)}
-    ${floorTexture("cafe", ROOMS.cafe)}
-    ${rug([[920,1020],[1080,922],[1560,922],[1560,1020],[1330,1032]], "#0f766e", "#14b8a6")}
-
-    <!-- divisória central -->
-    <rect x="829" y="180" width="22" height="368" fill="#e8eef7" stroke="${OUT}" stroke-width="3"/>
-    <rect x="829" y="646" width="22" height="394" fill="#f3e2c7" stroke="${OUT}" stroke-width="3"/>
-    <rect x="824" y="172" width="32" height="16" rx="5" fill="#c9a06c" stroke="${OUT}" stroke-width="2.6"/>
-
-    <!-- placas -->
-    ${sign(352, 66, 452, 66, "#1d4ed8", "&lt;/&gt;", "DESENVOLVIMENTO", 31)}
-    ${sign(884, 66, 428, 66, "#7c3aed", "search", "REVISÃO / QA", 34)}
-    ${sign(118, 568, 300, 60, "#8a5a30", "people", "REUNIÃO", 34)}
-    ${sign(1018, 568, 252, 60, "#8a5a30", "cup", "CAFÉ", 36)}
-
-    <!-- decoração Desenvolvimento -->
-    ${poster(96, 196, 68, 56, "#2563eb", "&lt;/&gt;")}
-    ${poster(268, 196, 76, 56, "#7c3aed", "✚", "#fde68a")}
-    ${shelf(752, 196, 80, 132, "#5b6b8c")}
-    ${plant(352, 268, 1.05)}${plant(112, 502, 1.1)}${plant(786, 502, 0.95)}
-    ${waterCooler(788, 392)}
-    ${beanbag(596, 432, "#2563eb")}
-    ${boxes(96, 356)}
-
-    <!-- decoração Revisão / QA -->
-    ${whiteboard(1366, 100, 128, 88, "bug")}
-    ${poster(1478, 196, 84, 104, "#f8fafc", "✓", "#22c55e")}
-    ${shelf(1526, 330, 76, 124, "#6d4c7d")}
-    ${testTubes(1370, 268)}
-    ${plant(884, 502, 1)}${plant(1568, 502, 1.05)}${plant(1330, 238, 0.9)}
-    ${boxes(884, 300)}
-    ${beanbag(1078, 512, "#7c3aed")}
-
-    <!-- decoração Reunião -->
-    ${whiteboard(452, 558, 196, 82, "chart")}
-    ${wallClock(724, 596, 30)}
-    ${wallClock(150, 748, 34)}
-    ${shelf(96, 690, 96, 148, "#7c4a2d")}
-    ${waterCooler(782, 736)}
-    ${plant(238, 712, 1.1)}${plant(700, 712, 1)}${plant(150, 964, 1.05)}
-    ${rug([[170,982],[300,796],[620,796],[748,982],[560,1026],[330,1026]], "#b45309", "#d97706")}
-    ${chair(252, 840, "#5b4a3a")}${chair(664, 840, "#5b4a3a")}${chair(330, 982, "#5b4a3a")}${chair(588, 982, "#5b4a3a")}
-    ${whiteboard(578, 694, 138, 96, "list")}
-
-    <!-- decoração Café -->
-    ${whiteboard(1332, 558, 168, 82, "list")}
-    ${coffeeCounter(1268, 700, 316)}
-    ${fridge(1552, 800)}
-    ${gridMode.cafe ? "" : sofa(1342, 928, 336)}
-    ${plant(902, 724, 1.1)}${plant(1206, 728, 0.95)}${plant(1568, 988, 1)}
-    <g>${shadow(1342, 1026, 104)}<ellipse cx="1342" cy="1008" rx="104" ry="34" fill="#8a5a30" stroke="${OUT}" stroke-width="3.4"/>
-      <ellipse cx="1342" cy="1000" rx="104" ry="34" fill="#c98a52" stroke="${OUT}" stroke-width="3.2"/>
-      ${mug(1296, 1004, "#fff", 1.05)}${mug(1392, 1010, "#fda4af", 1.05)}${plant(1344, 996, 0.55)}</g>
-    <g>${shadow(1120, 964, 44)}<ellipse cx="1120" cy="952" rx="46" ry="17" fill="#a96f3c" stroke="${OUT}" stroke-width="3"/>
-      <rect x="1112" y="952" width="16" height="34" fill="#8a5a30"/>${mug(1120, 948, "#7dd3fc", 1)}</g>
-    ${[1010, 1180].map(x=>`<g><line x1="${x}" y1="646" x2="${x}" y2="682" stroke="${OUT}" stroke-width="4"/>
-      <path d="M${x-24} 708 L${x} 680 L${x+24} 708Z" fill="#f59e0b" stroke="${OUT}" stroke-width="3" stroke-linejoin="round"/>
-      <circle cx="${x}" cy="712" r="9" fill="#fde68a"/><circle class="alert-glow" cx="${x}" cy="712" r="24" fill="#fbbf24" opacity=".3"/></g>`).join("")}
-
-    <!-- agentes e móveis da frente, por profundidade -->
-    <g id="entities">${entities.map(e => e.svg).join("")}</g>
+  entities.sort((p, q) => p.d - q.d);
+  const c = counts();
+  /* no celular o viewBox é recortado nas margens vazias do desenho
+     (centro preservado em VW/2,VH/2 p/ as plaquinhas seguirem a mesma
+     matemática): o andar inteiro ganha largura sem cortar as laterais */
+  const vb = isMobileViewport()
+    ? { x: 44, y: 44, w: 1448, h: 832 }
+    : { x: 0, y: 0, w: VW, h: VH };
+  return `<svg id="office-svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}" role="img"
+      aria-label="Escritório isométrico de andar aberto: ${c.total} agentes, ${c.trabalhando} trabalhando, ${c.aguardando} aguardando revisão, ${c.bloqueado} bloqueados, ${c.concluido} concluídos e ${c.livre} livres">
+    ${floorSVG()}
+    ${wallsSVG()}
+    <g id="entities">${entities.map((e) => e.svg).join("")}</g>
   </svg>`;
 }
 
-
-/* ================= caminhada (pathfinding no piso) ================= */
-const FLOORS = [ // [x1,y1,x2,y2] areas pisaveis: 4 salas + porta/corredor central
-  [92, 202, 818, 534], [862, 202, 1588, 534],
-  [92, 668, 818, 1024], [862, 668, 1588, 1024],
-  [798, 500, 882, 700], // porta central entre as salas
-];
-function obstacles() {
-  const c = counts();
-  const cafeGrid = c.concluido + c.livre > GRID_LIMIT.cafe;
-  const obs = [];
-  for (const sl of SLOTS.trabalhando) obs.push([sl.x - 102, sl.y - 8, sl.x + 102, sl.y + 60]);
-  for (const [x, y] of [[1062,352],[1292,342],[1502,356]]) obs.push([x - 98, y - 8, x + 98, y + 60]);
-  if (c.bloqueado <= GRID_LIMIT.bloqueado) obs.push([238, 798, 682, 946]); // mesa de reuniao
-  if (!cafeGrid) obs.push([1152, 842, 1536, 992]); // sofa
-  obs.push([1262, 648, 1590, 798]); // bancada do cafe
-  obs.push([1498, 688, 1606, 908]); // geladeira
-  obs.push([748, 192, 836, 332], [1522, 326, 1606, 458], [92, 686, 196, 842]); // estantes
-  obs.push([760, 330, 816, 462], [754, 674, 810, 806]); // bebedouros
-  obs.push([548, 398, 644, 468], [1030, 478, 1126, 548]); // pufes
-  obs.push([90, 306, 196, 414], [878, 250, 984, 358]); // caixas
-  obs.push([1072, 916, 1168, 992], [1236, 962, 1448, 1040]); // mesinhas do cafe
-  for (const [x, y] of [[352,268],[112,502],[786,502],[884,502],[1568,502],[1330,238],
-      [238,712],[700,712],[150,964],[902,724],[1206,728],[1568,988]])
-    obs.push([x - 30, y - 24, x + 30, y + 24]); // plantas
-  return obs;
-}
-let _obs = null;
-function walkable(x, y) {
-  if (!FLOORS.some(([x1,y1,x2,y2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2)) return false;
-  if (!_obs) _obs = obstacles();
-  return !_obs.some(([x1,y1,x2,y2]) => x > x1 && x < x2 && y > y1 && y < y2);
+/* ================= caminhada pelo corredor =================
+   A* na grade com custo menor no corredor/ramais: quem muda de status
+   anda pelo piso, desviando de mesas, divisórias e móveis. Sem pulo,
+   sem teleporte (exceto prefers-reduced-motion). */
+function obstacleRects(from, to) {
+  const rects = [];
+  const inside = (r, p) => p.a > r.a1 - 0.05 && p.a < r.a2 + 0.05 && p.b > r.b1 - 0.05 && p.b < r.b2 + 0.05;
+  const add = (r) => { if (!inside(r, from) && !inside(r, to)) rects.push(r); };
+  for (const post of Object.values(POSTS)) {
+    const dr = deskRect(post);
+    add({ a1: dr.a - 0.08, a2: dr.a + dr.w + 0.08, b1: dr.b - 0.08, b2: dr.b + dr.d + 0.08 });
+    if (!post.director) {
+      const bd = cubicleBounds(post);
+      add({ a1: bd.a1 - 0.09, a2: bd.a1 + 0.09, b1: bd.b1, b2: bd.b2 });       // divisória NO
+      add({ a1: bd.a1, a2: bd.a2, b1: bd.b1 - 0.09, b2: bd.b1 + 0.09 });       // divisória NE
+      const c = chairSpot(post);                                                // cadeira alheia
+      add({ a1: c.a - 0.34, a2: c.a + 0.34, b1: c.b - 0.34, b2: c.b + 0.34 });
+    }
+  }
+  const fixed = [
+    [13.8, 16.45, 0.75, 1.55],   // whiteboard
+    [14.3, 15.9, 4.8, 5.8],      // mesa de reunião
+    [21.1, 22.6, 10.1, 14.1],    // balcão café
+    [19.8, 21.2, 13.0, 14.15],   // balcão L
+    [20.2, 21.4, 9.4, 10.5],     // geladeira
+    [19.35, 20.45, 13.8, 14.9],  // mesinha redonda
+    [17.8, 20.1, 14.65, 15.75],  // sofá
+    [12.15, 13.2, 0.2, 1.1], [17.15, 18.2, 0.2, 1.1], [9.8, 11.1, 0.2, 1.1], // arquivos
+    [0.4, 1.5, 9.85, 10.85],     // arquivo coordenação
+    [5.41, 5.59, 9.5, 12],       // divisória parcial coordenação
+    [1.65, 2.8, 7.1, 8.1],       // caixas
+    [6.45, 7.37, 7.85, 8.77],    // servidor
+    [10.95, 11.75, 0.45, 1.25], [21.85, 22.65, 0.45, 1.25], [21.85, 22.65, 15.5, 16.3], [0.45, 1.25, 15.15, 15.95], // plantas
+    [20.2, 20.9, 10.8, 11.5], [20.2, 20.9, 12.1, 12.8], // banquetas
+    [4.0, 4.7, 10.8, 11.5], [4.2, 4.9, 13.6, 14.3], // cadeiras de visitante
+  ];
+  for (const [a1, a2, b1, b2] of fixed) add({ a1, a2, b1, b2 });
+  return rects;
 }
 function routeTo(from, to) {
-  _obs = obstacles();
-  const CELL = 24, W = Math.ceil(1680 / CELL), H = Math.ceil(1090 / CELL);
-  const cellOf = (pt) => [Math.max(0, Math.min(W - 1, Math.floor(pt.x / CELL))),
-                          Math.max(0, Math.min(H - 1, Math.floor(pt.y / CELL)))];
-  const center = ([cx, cy]) => ({ x: cx * CELL + CELL / 2, y: cy * CELL + CELL / 2 });
+  const rects = obstacleRects(from, to);
+  const CELL = 0.25, W = Math.ceil(GA / CELL), H = Math.ceil(GB / CELL);
+  const walkable = (a, b) => {
+    if (a < 0.32 || a > GA - 0.32 || b < 0.32 || b > GB - 0.32) return false;
+    return !rects.some((r) => a > r.a1 && a < r.a2 && b > r.b1 && b < r.b2);
+  };
+  const center = (cx, cy) => ({ a: cx * CELL + CELL / 2, b: cy * CELL + CELL / 2 });
   const nearestFree = (pt) => {
-    const [cx, cy] = cellOf(pt);
-    for (let r = 0; r < 14; r++)
+    const cx = Math.max(0, Math.min(W - 1, Math.floor(pt.a / CELL)));
+    const cy = Math.max(0, Math.min(H - 1, Math.floor(pt.b / CELL)));
+    for (let r = 0; r < 16; r++)
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const c = [cx + dx, cy + dy];
-        if (c[0] < 0 || c[1] < 0 || c[0] >= W || c[1] >= H) continue;
-        const ctr = center(c);
-        if (walkable(ctr.x, ctr.y)) return c;
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const c = center(nx, ny);
+        if (walkable(c.a, c.b)) return [nx, ny];
       }
     return [cx, cy];
   };
+  const cellCost = (a, b) => {
+    const corridor = (a >= 7.9 && a <= 10.1 && b >= 1.9) ||
+      (b >= 11.9 && b <= 13.1 && a >= 5.4 && a <= 10.1) ||
+      (a <= 5.6 && b >= 9.4 && b <= 15.6) ||          // coordenação
+      (a >= 12.4 && b <= 5.6) ||                       // reunião/whiteboard
+      (a >= 16.8 && b >= 8.2);                         // café e acesso
+    return corridor ? 1 : 1.5;
+  };
   const start = nearestFree(from), goal = nearestFree(to);
   const key = (x, y) => y * W + x;
-  const open = [{ x: start[0], y: start[1], g: 0, f: 0 }];
-  const came = new Map(), gScore = new Map([[key(...start), 0]]);
-  const h = (x, y) => Math.hypot(x - goal[0], y - goal[1]);
-  let found = null, guard = 0;
-  while (open.length && guard++ < 20000) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
-    const cur = open.splice(bi, 1)[0];
-    if (cur.x === goal[0] && cur.y === goal[1]) { found = cur; break; }
+  const dist = new Map([[key(...start), 0]]);
+  const came = new Map();
+  const heap = [{ x: start[0], y: start[1], g: 0 }];
+  const push = (n) => { heap.push(n); let i = heap.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (heap[p].g <= heap[i].g) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop();
+    if (heap.length) { heap[0] = last; let i = 0;
+      for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < heap.length && heap[l].g < heap[m].g) m = l;
+        if (r < heap.length && heap[r].g < heap[m].g) m = r;
+        if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+    return top; };
+  while (heap.length) {
+    const cur = pop();
+    if (cur.g > (dist.get(key(cur.x, cur.y)) ?? Infinity)) continue;
+    if (cur.x === goal[0] && cur.y === goal[1]) break;
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
       const nx = cur.x + dx, ny = cur.y + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const ctr = center([nx, ny]);
-      if (!walkable(ctr.x, ctr.y)) continue;
-      if (dx && dy && (!walkable(...Object.values(center([cur.x + dx, cur.y]))) ||
-                       !walkable(...Object.values(center([cur.x, cur.y + dy]))))) continue;
-      const g = cur.g + Math.hypot(dx, dy);
-      if (g < (gScore.get(key(nx, ny)) ?? Infinity)) {
-        gScore.set(key(nx, ny), g);
+      const c = center(nx, ny);
+      if (!walkable(c.a, c.b)) continue;
+      if (dx && dy) {
+        const c1 = center(cur.x + dx, cur.y), c2 = center(cur.x, cur.y + dy);
+        if (!walkable(c1.a, c1.b) || !walkable(c2.a, c2.b)) continue;
+      }
+      const g = cur.g + Math.hypot(dx, dy) * cellCost(c.a, c.b);
+      if (g < (dist.get(key(nx, ny)) ?? Infinity)) {
+        dist.set(key(nx, ny), g);
         came.set(key(nx, ny), cur);
-        open.push({ x: nx, y: ny, g, f: g + h(nx, ny) });
+        push({ x: nx, y: ny, g });
       }
     }
   }
   let cells = [];
-  if (found) {
-    let cur = found;
+  if (dist.has(key(...goal))) {
+    let cur = { x: goal[0], y: goal[1] };
     while (cur) { cells.unshift([cur.x, cur.y]); cur = came.get(key(cur.x, cur.y)); }
+  } else {
+    console.warn("Escritório: sem rota pelo piso entre", from, "e", to);
+    cells = [start, goal];
   }
-  const raw = [{ x: from.x, y: from.y }, ...cells.map(center), { x: to.x, y: to.y }];
-  // suaviza: atalhos com linha de visada livre (perto do inicio/fim pode sair do movel)
-  const los = (a, b) => {
-    const d = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(1, Math.ceil(d / 12));
+  const raw = [{ ...from }, ...cells.map(([x, y]) => center(x, y)), { ...to }];
+  const los = (p, q) => {
+    const d = Math.hypot(q.a - p.a, q.b - p.b);
+    if (d > 3.6) return false; // atalhos curtos: preserva o desenho do corredor
+    const steps = Math.max(1, Math.ceil(d / 0.12));
     for (let i = 1; i < steps; i++) {
-      const x = a.x + (b.x - a.x) * i / steps, y = a.y + (b.y - a.y) * i / steps;
-      if (walkable(x, y)) continue;
-      if (Math.hypot(x - from.x, y - from.y) < 78 || Math.hypot(x - to.x, y - to.y) < 78) continue;
+      const a = p.a + (q.a - p.a) * i / steps, b = p.b + (q.b - p.b) * i / steps;
+      if (walkable(a, b)) continue;
+      if (Math.hypot(a - from.a, b - from.b) < 0.85 || Math.hypot(a - to.a, b - to.b) < 0.85) continue;
       return false;
     }
     return true;
@@ -887,19 +1057,30 @@ function routeTo(from, to) {
 function startWalks() {
   for (const a of agents) {
     const t = layout[a.id];
-    if (!positions[a.id]) positions[a.id] = { x: t.x, y: t.y };
+    if (!t) continue;
+    if (!positions[a.id]) positions[a.id] = { a: t.a, b: t.b };
     const pos = positions[a.id];
-    const dist = Math.hypot(t.x - pos.x, t.y - pos.y);
-    if (dist < 9 || reducedMotion()) {
-      positions[a.id] = { x: t.x, y: t.y };
+    const dist = Math.hypot(t.a - pos.a, t.b - pos.b);
+    if (dist < 0.06 || reducedMotion()) {
+      positions[a.id] = { a: t.a, b: t.b };
       delete walks[a.id];
     } else {
       const seed = [...a.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
-      walks[a.id] = { pts: routeTo(pos, t), seg: 0, speed: 158 + (seed % 5) * 7 };
+      walks[a.id] = { pts: routeTo(pos, t), seg: 0, speed: 238 + (seed % 5) * 9, view: "front" };
     }
   }
 }
-function sortEntities() {
+function agentNode(id) {
+  const cached = agentNodes[id];
+  if (cached && cached.isConnected) return cached;
+  const node = document.querySelector(`#scene .agent[data-agent="${id}"]`);
+  if (node) agentNodes[id] = node;
+  return node;
+}
+function sortEntities(force = false) {
+  const now = performance.now();
+  if (!force && now - lastSortAt < 110) return;
+  lastSortAt = now;
   const box = $("#entities");
   if (!box) return;
   [...box.children]
@@ -907,7 +1088,7 @@ function sortEntities() {
     .forEach((n) => box.appendChild(n));
 }
 function bindAgents(scope = document) {
-  scope.querySelectorAll(".agent").forEach((el) => {
+  scope.querySelectorAll("#scene .agent").forEach((el) => {
     if (el.dataset.bound) return;
     el.dataset.bound = "1";
     el.addEventListener("click", () => openAgent(el.dataset.agent));
@@ -916,17 +1097,22 @@ function bindAgents(scope = document) {
     });
   });
 }
-function arriveAgent(a) {
-  const t = layout[a.id];
-  positions[a.id] = { x: t.x, y: t.y };
-  const node = document.querySelector(`.agent[data-agent="${a.id}"]`);
-  if (!node) return;
+function replaceAgentNode(a, pose, seated, view, flip) {
+  const node = agentNode(a.id);
+  if (!node) return null;
   const tmp = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  tmp.innerHTML = agentGroup(a, t.x, t.y, t.pose, t.sitting, t.scale || 1, t.plateY || 56);
+  tmp.innerHTML = agentGroup(a, positions[a.id], pose, seated, view, flip);
   const fresh = tmp.firstElementChild;
   node.replaceWith(fresh);
+  agentNodes[a.id] = fresh;
   bindAgents(fresh.parentNode || document);
-  sortEntities();
+  return fresh;
+}
+function arriveAgent(a) {
+  const t = layout[a.id];
+  positions[a.id] = { a: t.a, b: t.b };
+  replaceAgentNode(a, t.pose, t.sitting, t.view, t.flip);
+  sortEntities(true);
 }
 function walkTick(now) {
   const dt = Math.min(0.05, (now - walkLast) / 1000 || 0.016);
@@ -936,37 +1122,44 @@ function walkTick(now) {
     const w = walks[a.id];
     if (!w) continue;
     active = true;
-    let move = w.speed * dt;
+    let move = w.speed * dt; // px de tela por segundo
     const pos = positions[a.id];
     while (move > 0 && w.seg < w.pts.length - 1) {
       const next = w.pts[w.seg + 1];
-      const dx = next.x - pos.x, dy = next.y - pos.y;
+      const p0 = iso(pos.a, pos.b), p1 = iso(next.a, next.b);
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
       const d = Math.hypot(dx, dy);
-      if (d < 3) { w.seg++; continue; }
+      if (d < 2.5) { w.seg++; continue; }
       if (Math.abs(dx) > 2) facing[a.id] = dx > 0 ? 1 : -1;
+      w.view = dy < -1 ? "back" : "front";
       const step = Math.min(move, d);
-      pos.x += dx / d * step;
-      pos.y += dy / d * step;
+      const f = step / d;
+      pos.a += (next.a - pos.a) * f;
+      pos.b += (next.b - pos.b) * f;
       move -= step;
       if (step >= d - 0.01) w.seg++;
     }
-    const node = document.querySelector(`.agent[data-agent="${a.id}"]`);
+    let node = agentNode(a.id);
+    if (node && w.seg < w.pts.length - 1 && node.dataset.view !== w.view) {
+      node = replaceAgentNode(a, "andando", false, w.view, facing[a.id] || 1);
+    }
     if (w.seg >= w.pts.length - 1) {
       delete walks[a.id];
       arriveAgent(a);
     } else if (node) {
-      const t = layout[a.id];
-      node.setAttribute("transform", `translate(${pos.x} ${pos.y}) scale(${t.scale || 1})`);
-      node.dataset.sort = pos.y + 36;
-      const flip = node.querySelector(".char-flip");
-      if (flip) flip.setAttribute("transform", `scale(${facing[a.id] || 1} 1)`);
+      const p = iso(pos.a, pos.b);
+      node.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(1.14)`);
+      node.dataset.sort = depthOf(pos.a, pos.b).toFixed(2);
+      const flipEl = node.querySelector(".char-flip");
+      if (flipEl) flipEl.setAttribute("transform", `scale(${facing[a.id] || 1} 1)`);
     }
   }
-  if (active) sortEntities();
+  if (active) { sortEntities(); updatePlates(); syncOfficeState(); }
   if (Object.keys(walks).length) {
     walkRaf = requestAnimationFrame(walkTick);
   } else {
     walkRaf = null;
+    updatePlates(); syncOfficeState();
   }
 }
 function ensureWalkLoop() {
@@ -976,45 +1169,139 @@ function ensureWalkLoop() {
   }
 }
 
-/* ================= interface ================= */
-function render() {
-  layout = computeLayout().map;
-  startWalks();
-  $("#scene").innerHTML = sceneSVG();
-  const c = counts();
-  $("#pill-total").textContent = c.total;
-  $("#pill-done").textContent = c.concluido;
-  $("#pill-blocked").textContent = c.bloqueado;
-  $("#pill-moves").textContent = moves.length;
-  $("#status-chips").innerHTML = Object.entries(STATUSES).map(([k, v]) =>
-    `<span class="chip" style="color:${v.color}"><i style="background:${v.color}"></i><span style="color:var(--text)">${v.label}</span><b style="color:#fff">${c[k]}</b></span>`).join("");
-  bindAgents();
-  fitScene(false);
-  ensureWalkLoop();
+/* ================= plaquinhas (camada de tela) ================= */
+function buildPlates() {
+  const box = $("#plates");
+  box.innerHTML = "";
+  for (const k of Object.keys(plateNodes)) delete plateNodes[k];
+  for (const a of agents) {
+    const el = document.createElement("button");
+    el.className = "plate";
+    el.dataset.plateFor = a.id;
+    el.type = "button";
+    el.addEventListener("click", () => openAgent(a.id));
+    box.appendChild(el);
+    plateNodes[a.id] = el;
+  }
 }
-function tickClock() {
-  const d = new Date();
-  $("#pill-clock").textContent =
-    String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+function refreshPlateContent() {
+  for (const a of agents) {
+    const el = plateNodes[a.id];
+    if (!el) continue;
+    const st = STATUSES[a.status];
+    if (isMobileViewport()) {
+      /* plaquinha de uma linha: ponto colorido + nome curto; nome
+         completo e status seguem em texto (sr-only) no data-plate-for */
+      el.innerHTML = `<span class="p-dot" style="background:${st.color}"></span>` +
+        `<span class="p-name">${esc(SHORT_MOBILE[a.id] || SHORT[a.id] || a.name)}</span>` +
+        `<span class="p-status sr-only">${esc(SHORT[a.id] || a.name)} — ${esc(st.short)}</span>`;
+    } else {
+      const mobileShort = { "banco-dados": "Banco", "design-ux": "Design", "qa": "QA" };
+      const plateName = ($("#stage").clientWidth < 640 && mobileShort[a.id]) || SHORT[a.id] || a.name;
+      el.innerHTML = `<span class="p-name">${esc(plateName)}</span>` +
+        `<span class="p-status" style="color:${st.color}">${esc(st.short)}</span>`;
+    }
+    el.style.borderColor = a.status === "livre" ? "#3a4656" : st.color;
+    el.classList.toggle("blocked", a.status === "bloqueado");
+    el.classList.toggle("selected", a.id === selectedId);
+    el.setAttribute("aria-label", `${a.name} — ${st.label}`);
+    el.title = `${a.name} — ${st.label}`;
+  }
 }
-let sceneBase = 1;
+let sceneBase = 1, fitRaf = null;
+function updatePlates() {
+  const stage = $("#stage");
+  if (!stage.clientWidth) return;
+  const k = sceneBase * zoom;
+  const mobile = isMobileViewport();
+  const cx = stage.clientWidth / 2 + panX, cy = stage.clientHeight / 2 + panY;
+  const items = [];
+  for (const a of agents) {
+    const el = plateNodes[a.id];
+    const t = layout[a.id];
+    if (!el || !t) continue;
+    const pos = positions[a.id] || t;
+    const p = iso(pos.a, pos.b);
+    const sitting = !walks[a.id] && t.sitting;
+    const headY = p.y - (sitting ? 70 : 77);
+    items.push({
+      el, depth: depthOf(pos.a, pos.b),
+      x: cx + (p.x - VW / 2) * k,
+      y: cy + (headY - VH / 2) * k - (mobile ? 2 : 5),
+      w: el.offsetWidth || 84, h: el.offsetHeight || 32, raise: 0,
+    });
+  }
+  /* anti-colisão: no desktop quem está atrás sobe em degraus; no
+     celular quem está na frente fica grudado no personagem e só as
+     plaquinhas de trás sobem, em degraus da altura da plaquinha */
+  const maxRaise = mobile ? 6 : (k < 0.45 ? 9 : 6);
+  const step = mobile ? 18 : (k < 0.45 ? 16 : 15);
+  items.sort((p, q) => mobile ? q.depth - p.depth : p.depth - q.depth);
+  const placed = [];
+  for (const it of items) {
+    const rect = () => ({ l: it.x - it.w / 2, r: it.x + it.w / 2,
+                          t: it.y - it.raise - it.h, b: it.y - it.raise });
+    for (let tries = 0; tries < maxRaise; tries++) {
+      const r = rect();
+      const hit = placed.some((q) => r.l < q.r - 4 && r.r > q.l + 4 && r.t < q.b - 2 && r.b > q.t + 2);
+      if (!hit) break;
+      it.raise += step;
+      if (tries >= 4) it.x += (placed.length % 2 ? -1 : 1) * (mobile ? 16 : 30);
+    }
+    placed.push(rect());
+  }
+  for (const it of items) {
+    const x = Math.max(it.w / 2 + 3, Math.min(stage.clientWidth - it.w / 2 - 3, it.x));
+    const y = Math.max(it.h + 3, it.y - it.raise);
+    it.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    it.el.style.zIndex = String(20 + Math.round(it.depth * 2));
+  }
+}
+
+/* ================= câmera: arrastar, zoom, enquadrar ================= */
 function clampPan() {
   const stage = $("#stage");
   if (!stage.clientWidth) return;
-  const k = sceneBase * zoom, margin = 150;
-  const maxX = Math.max(0, stage.clientWidth / 2 + 1680 * k / 2 - margin);
-  const maxY = Math.max(0, stage.clientHeight / 2 + 1090 * k / 2 - margin);
+  const k = sceneBase * zoom, margin = 140;
+  const maxX = Math.max(0, stage.clientWidth / 2 + VW * k / 2 - margin);
+  const maxY = Math.max(0, stage.clientHeight / 2 + VH * k / 2 - margin);
   panX = Math.max(-maxX, Math.min(maxX, panX));
   panY = Math.max(-maxY, Math.min(maxY, panY));
+}
+/* centro vertical útil do celular: entre o diálogo recolhido (topo)
+   e o painel de controle compacto (rodapé), sem faixas vazias */
+function mobileFitPanY() {
+  const stage = $("#stage"), control = $("#control");
+  const topReserved = 54;
+  const bottomReserved = (control ? control.offsetHeight : 122) + 14;
+  const usefulCenter = (topReserved + stage.clientHeight - bottomReserved) / 2;
+  return usefulCenter - stage.clientHeight / 2;
 }
 function fitScene(resetZoom = true) {
   const stage = $("#stage"), scene = $("#scene");
   if (!stage.clientWidth) return;
-  if (resetZoom) { zoom = 1; panX = 0; panY = 0; }
-  const fit = Math.min(stage.clientWidth / 1680, stage.clientHeight / 1090);
-  sceneBase = (stage.clientWidth < 760 ? Math.max(fit, stage.clientWidth / 920) : fit) * 0.995;
+  const mobile = isMobileViewport();
+  if (resetZoom) { zoom = 1; panX = 0; panY = mobile ? mobileFitPanY() : 0; }
+  if (mobile) {
+    /* viewBox recortado (1448x832): andar inteiro na largura útil,
+       sem cortar laterais; zoom/pinça seguem livres depois disso */
+    const control = $("#control");
+    if (control) document.documentElement.style
+      .setProperty("--mobile-control-h", `${control.offsetHeight}px`);
+    sceneBase = Math.min((stage.clientWidth - 4) / 1448, stage.clientHeight / 832);
+  } else {
+    // andar inteiro enquadrado, sem cortar laterais (desktop/tablet)
+    sceneBase = Math.min(stage.clientWidth / VW, stage.clientHeight / VH) * 0.995;
+  }
   clampPan();
-  scene.style.transform = `translate(${panX}px, ${panY}px) scale(${sceneBase * zoom})`;
+  if (!fitRaf) {
+    fitRaf = requestAnimationFrame(() => {
+      fitRaf = null;
+      scene.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${sceneBase * zoom})`;
+      updatePlates();
+      syncOfficeState();
+    });
+  }
 }
 function zoomAt(clientX, clientY, newZoom) {
   const stage = $("#stage");
@@ -1032,169 +1319,15 @@ function zoomCenter(factor) {
   const rect = $("#stage").getBoundingClientRect();
   zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, zoom * factor);
 }
-function openPanel(html) {
-  const p = $("#panel");
-  p.innerHTML = `<button class="panel-close" id="panel-close" aria-label="Fechar">✕</button>` + html;
-  p.classList.remove("hidden");
-  $("#panel-close").addEventListener("click", closePanel);
-}
-function closePanel() { $("#panel").classList.add("hidden"); }
-
-function openAgent(id) {
-  const a = agents.find((x) => x.id === id);
-  if (!a) return;
-  const st = STATUSES[a.status];
-  openPanel(`
-    <div class="agent-head">
-      <div class="agent-avatar" style="background:linear-gradient(180deg,#2b3f8f,#16235a)">
-        <svg viewBox="-52 -150 104 196" width="66" height="76" aria-hidden="true">${character(a, a.status === "livre" ? "cafe" : a.status, false)}</svg>
-      </div>
-      <div>
-        <h2>${esc(a.name)}</h2>
-        <p>${esc(a.role)}</p>
-        <span class="status-tag" style="background:${st.color}"><i></i>${st.label} · ${st.room}</span>
-      </div>
-    </div>
-    <div class="task-box"><small>Tarefa atual</small>
-      <p>${a.task ? esc(a.task) : "Sem tarefa no momento."}</p></div>
-
-    <h3>Mudar status</h3>
-    <div class="status-grid">
-      ${Object.entries(STATUSES).map(([k, v]) =>
-        `<button class="status-opt ${k === a.status ? "active" : ""}" data-status="${k}">
-           <i style="background:${v.color}"></i>${v.label}</button>`).join("")}
-    </div>
-
-    <label for="task-input">Despachar tarefa</label>
-    <input type="text" id="task-input" maxlength="180" placeholder="Ex.: revisar a tela de login"
-      value="${esc(a.status === "trabalhando" ? a.task : "")}">
-    <button class="panel-btn" id="btn-send-task">Despachar para ${esc(SHORT[a.id] || a.name)}</button>
-    <button class="panel-btn secondary" id="btn-clear-task">Liberar esta mesa</button>
-  `);
-  document.querySelectorAll(".status-opt").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const ns = btn.dataset.status;
-      setAgent(id, ns, ns === "livre" ? "" : a.task,
-        `${a.name} agora está ${STATUSES[ns].label.toLowerCase()}${a.task && ns !== "livre" ? ": " + a.task : ""}.`);
-      openAgent(id);
-      toast(`${a.name}: ${STATUSES[ns].label}`);
-    });
-  });
-  $("#btn-send-task").addEventListener("click", () => {
-    const task = $("#task-input").value.trim();
-    if (!task) { toast("Escreva a tarefa antes de despachar."); $("#task-input").focus(); return; }
-    setAgent(id, "trabalhando", task, `${a.name} começou a trabalhar: ${task}`);
-    closePanel();
-    toast(`Tarefa despachada para ${a.name}.`);
-  });
-  $("#btn-clear-task").addEventListener("click", () => {
-    setAgent(id, "livre", "", `${a.name} liberou a mesa e foi para o Café.`);
-    closePanel();
-    toast(`${a.name} está livre no Café.`);
-  });
-}
-function openDispatch() {
-  openPanel(`
-    <h2>Despachar tarefa</h2>
-    <p>Escolha o agente e escreva a tarefa. Ele vai para a sala de Desenvolvimento e fica marcado como trabalhando.</p>
-    <label for="dispatch-agent">Agente</label>
-    <select id="dispatch-agent">
-      ${agents.map((a) => `<option value="${a.id}">${esc(a.name)} — ${STATUSES[a.status].label}</option>`).join("")}
-    </select>
-    <label for="dispatch-task">Tarefa</label>
-    <input type="text" id="dispatch-task" maxlength="180" placeholder="Ex.: corrigir o relatório mensal">
-    <button class="panel-btn" id="dispatch-send">Despachar</button>
-  `);
-  $("#dispatch-send").addEventListener("click", () => {
-    const id = $("#dispatch-agent").value;
-    const task = $("#dispatch-task").value.trim();
-    const a = agents.find((x) => x.id === id);
-    if (!task) { toast("Escreva a tarefa antes de despachar."); $("#dispatch-task").focus(); return; }
-    setAgent(id, "trabalhando", task, `${a.name} começou a trabalhar: ${task}`);
-    closePanel();
-    toast(`Tarefa despachada para ${a.name}.`);
-  });
-  $("#dispatch-task").focus();
-}
-function openTeam() {
-  openPanel(`
-    <h2>Equipe agora</h2>
-    <p>Toque num agente para ver a tarefa, mudar o status ou despachar trabalho.</p>
-    <h3>${agents.length} agentes</h3>
-    ${agents.map((a) => `
-      <button class="team-row" data-agent="${a.id}">
-        <span class="team-dot" style="background:${a.color}"></span>
-        <span class="grow"><b>${esc(a.name)}</b>
-        <small>${esc(a.task || a.role)}</small></span>
-        <span class="status-tag" style="background:${STATUSES[a.status].color}"><i></i>${STATUSES[a.status].label}</span>
-      </button>`).join("")}
-  `);
-  document.querySelectorAll(".team-row").forEach((row) =>
-    row.addEventListener("click", () => openAgent(row.dataset.agent)));
-}
-function openMoves() {
-  openPanel(`
-    <h2>Movimento do escritório</h2>
-    <p>Registro local das mudanças de status e tarefas despachadas neste navegador.</p>
-    <h3>${moves.length} registro${moves.length === 1 ? "" : "s"}</h3>
-    ${moves.length ? moves.map((m) => `
-      <div class="move-row"><time>${new Date(m.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
-      <span>${esc(m.text)}</span></div>`).join("")
-      : `<p class="empty-note">Nenhum movimento ainda.</p>`}
-  `);
-}
-function openHelp() {
-  openPanel(`
-    <h2>Como funciona</h2>
-    <p>Cada agente fica na sala do seu status: trabalhando no <b>Desenvolvimento</b>,
-    aguardando revisão em <b>Revisão / QA</b>, bloqueado na <b>Reunião</b> e
-    livre ou concluído no <b>Café</b>.</p>
-    <h3>Interações</h3>
-    <p>• Toque num personagem para ver a tarefa, mudar o status ou despachar trabalho.<br>
-    • <b>Despachar</b> manda uma tarefa para qualquer agente.<br>
-    • <b>Liberar mesas</b> deixa todo mundo livre no Café.<br>
-    • Arraste o fundo para mover o mapa; roda do mouse ou pinça amplia onde você aponta; o botão ⌖ reenquadra.<br>
-    • Ao mudar de sala, o agente caminha pelo piso até o novo lugar.</p>
-    <h3>Dados</h3>
-    <p>Os agentes e status iniciais ficam em <b>agents.json</b>. As alterações feitas
-    aqui são salvas só neste navegador (localStorage), sem simular atividade automática.</p>
-  `);
-}
-function openSettings() {
-  openPanel(`
-    <h2>Configurações</h2>
-    <p>Preferências locais desta cópia do escritório.</p>
-    <button class="panel-btn secondary" id="cfg-fit">Enquadrar a cena</button>
-    <button class="panel-btn secondary" id="cfg-reset">Restaurar dados do agents.json</button>
-    <p class="empty-note" style="margin-top:14px">Restaurar apaga as alterações salvas neste navegador
-    e volta aos status e tarefas do arquivo agents.json.</p>
-  `);
-  $("#cfg-fit").addEventListener("click", () => { fitScene(true); closePanel(); });
-  $("#cfg-reset").addEventListener("click", async () => {
-    try { localStorage.removeItem(LS_KEY); } catch (e) {}
-    moves = [];
-    for (const k of Object.keys(positions)) delete positions[k];
-    for (const k of Object.keys(walks)) delete walks[k];
-    prevSlots = {};
-    await loadState();
-    render(); closePanel();
-    toast("Dados restaurados do agents.json.");
-  });
-}
-function releaseAll() {
-  agents.forEach((a) => { a.status = "livre"; a.task = ""; });
-  logMove("Todas as mesas foram liberadas: a equipe está no Café.");
-  saveState(); render(); closePanel();
-  toast("Todas as mesas liberadas. A equipe está no Café.");
-}
-
-/* zoom + arrastar o mapa: mouse, dedo e pinca */
 let suppressClickUntil = 0;
 function bindStage() {
   const wrap = $("#scene-wrap");
+  const stage = $("#stage");
+  const onHud = (e) => e.target.closest("#panel, #control, #zoom-group, #dialogue-reopen, #toast");
   const pointers = new Map();
   let drag = null, pinch = null;
-  wrap.addEventListener("pointerdown", (e) => {
+  stage.addEventListener("pointerdown", (e) => {
+    if (onHud(e)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
       drag = { sx: e.clientX, sy: e.clientY, panX, panY, moved: 0 };
@@ -1235,27 +1368,275 @@ function bindStage() {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) { drag = null; wrap.classList.remove("dragging"); }
-    else if (pointers.size === 1) { // sobrou um dedo: continua arrastando dele
+    else if (pointers.size === 1) {
       const [pt] = [...pointers.values()];
       drag = { sx: pt.x, sy: pt.y, panX, panY, moved: 99 };
     }
   };
   window.addEventListener("pointerup", endPointer);
   window.addEventListener("pointercancel", endPointer);
-  // arrasto nao dispara clique no agente ao soltar
   document.addEventListener("click", (e) => {
-    if (Date.now() < suppressClickUntil && e.target.closest("#scene-wrap")) {
+    if (Date.now() < suppressClickUntil && e.target.closest("#scene-wrap, #plates")) {
       e.preventDefault();
       e.stopPropagation();
     }
   }, true);
-  wrap.addEventListener("wheel", (e) => {
+  stage.addEventListener("wheel", (e) => {
+    if (onHud(e)) return;
     e.preventDefault();
     zoomAt(e.clientX, e.clientY, zoom * Math.exp(-e.deltaY * 0.0016));
   }, { passive: false });
-  wrap.addEventListener("dblclick", (e) => {
+  stage.addEventListener("dblclick", (e) => {
+    if (onHud(e)) return;
     zoomAt(e.clientX, e.clientY, zoom * (e.shiftKey ? 0.62 : 1.6));
   });
+}
+
+/* ================= interface: diálogo + painel de controle ================= */
+function syncOfficeState() {
+  window.__officeState = {
+    agents: agents.map((a) => {
+      const pos = positions[a.id] || layout[a.id] || { a: 0, b: 0 };
+      const p = iso(pos.a, pos.b);
+      return { id: a.id, name: a.name, status: a.status, task: a.task,
+               position: { a: pos.a, b: pos.b, x: p.x, y: p.y },
+               walking: !!walks[a.id],
+               target: layout[a.id] ? { a: layout[a.id].a, b: layout[a.id].b } : null };
+    }),
+    counts: counts(),
+    camera: { zoom, panX, panY, scale: sceneBase * zoom },
+    zoom, panX, panY,
+  };
+}
+function render() {
+  layout = computeLayout();
+  startWalks();
+  $("#scene").innerHTML = sceneSVG();
+  for (const k of Object.keys(agentNodes)) delete agentNodes[k];
+  refreshPlateContent();
+  const c = counts();
+  $("#cp-total").textContent = c.total;
+  $("#cp-trabalhando").textContent = c.trabalhando;
+  $("#cp-aguardando").textContent = c.aguardando;
+  $("#cp-bloqueado").textContent = c.bloqueado;
+  $("#cp-concluido").textContent = c.concluido;
+  $("#cp-livre").textContent = c.livre;
+  const estado = $("#cp-estado");
+  if (c.bloqueado > 0) { estado.textContent = "Bloqueio"; estado.style.color = "#e05a4e"; }
+  else if (c.aguardando > 0) { estado.textContent = "Atenção"; estado.style.color = "#e0a83c"; }
+  else { estado.textContent = "Operativo"; estado.style.color = "#57c46a"; }
+  $("#pill-moves").textContent = moves.length;
+  bindAgents();
+  fitScene(false);
+  ensureWalkLoop();
+  if (panelMode === "default" && !$("#panel").classList.contains("hidden")) openDefault(true);
+  syncOfficeState();
+}
+function tickClock() {
+  const d = new Date();
+  $("#pill-clock").textContent =
+    String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function openPanel(title, html, mode, color = "#7fb5ad") {
+  panelMode = mode;
+  const p = $("#panel");
+  p.innerHTML = `
+    <div class="dlg-title">
+      <span class="sq" style="background:${color}"></span>
+      <h2>${esc(title)}</h2>
+      <button id="btn-help" title="Ajuda" aria-label="Ajuda">?</button>
+      <button id="btn-settings" title="Configurações" aria-label="Configurações">⚙</button>
+      <button id="panel-min" title="Minimizar" aria-label="Minimizar">—</button>
+      <button id="panel-close" title="Fechar" aria-label="Fechar">×</button>
+    </div>
+    <div class="dlg-body">${html}</div>`;
+  p.classList.remove("hidden", "minimized");
+  $("#dialogue-reopen").classList.add("hidden");
+  $("#panel-close").addEventListener("click", closePanel);
+  $("#panel-min").addEventListener("click", () => p.classList.toggle("minimized"));
+  /* celular: tocar no cabeçalho recolhe/expande a caixa de diálogo */
+  p.querySelector(".dlg-title").addEventListener("click", (e) => {
+    if (!isMobileViewport() || e.target.closest("button")) return;
+    p.classList.toggle("minimized");
+  });
+  $("#btn-help").addEventListener("click", openHelp);
+  $("#btn-settings").addEventListener("click", openSettings);
+}
+function closePanel() {
+  $("#panel").classList.add("hidden");
+  $("#dialogue-reopen").classList.remove("hidden");
+  selectedId = null;
+  refreshPlateContent();
+}
+function sayLine(name, color, text, old = false) {
+  return `<p class="say${old ? " old" : ""}"><b style="color:${color}">${esc(name)}:</b> ${esc(text)}</p>`;
+}
+function openDefault(keepMinimized = false) {
+  const wasMin = keepMinimized && $("#panel").classList.contains("minimized");
+  const blocked = agents.filter((a) => a.status === "bloqueado");
+  const waiting = agents.filter((a) => a.status === "aguardando");
+  const c = counts();
+  let lines = "";
+  for (const a of blocked.slice(0, 2))
+    lines += sayLine(SHORT[a.id] || a.name, STATUSES.bloqueado.color,
+      a.task || "Estou bloqueado e preciso de uma definição para seguir.");
+  for (const a of waiting.slice(0, blocked.length ? 1 : 2))
+    lines += sayLine(SHORT[a.id] || a.name, STATUSES.aguardando.color,
+      a.task || "Aguardando revisão para continuar.");
+  if (!lines)
+    lines = sayLine("Orquestrador", STATUSES.trabalhando.color,
+      `${c.trabalhando} trabalhando, ${c.concluido} concluídos e ${c.livre} livres. Nenhum bloqueio no andar.`);
+  const last = moves[0];
+  if (last) lines += sayLine("Registro", "#9fb2c4", last.text, true);
+  openPanel("Equipe — agora", `
+    ${lines}
+    <div class="dlg-inputbar"><span class="caret"></span><span>despachar tarefa…</span><span class="play">▶</span></div>
+  `, "default");
+  if (wasMin) $("#panel").classList.add("minimized");
+}
+function openAgent(id) {
+  const a = agents.find((x) => x.id === id);
+  if (!a) return;
+  selectedId = id;
+  refreshPlateContent();
+  const st = STATUSES[a.status];
+  openPanel(SHORT[a.id] || a.name, `
+    <div class="agent-head">
+      <div class="agent-avatar">
+        <svg viewBox="-30 -76 60 80" width="54" height="70" aria-hidden="true">${character(a, a.status === "livre" ? "cafe" : a.status === "concluido" ? "concluido" : a.status, false)}</svg>
+      </div>
+      <div>
+        <h2>${esc(a.name)}</h2>
+        <p>${esc(a.role)}</p>
+        <span class="status-tag" style="color:${st.color};border-color:${st.color}"><i style="background:${st.color}"></i>${st.label} · ${st.place}</span>
+      </div>
+    </div>
+    <div class="task-box"><small>Tarefa atual</small>
+      <p>${a.task ? esc(a.task) : "Sem tarefa no momento."}</p></div>
+
+    <h3>Mudar status</h3>
+    <div class="status-grid">
+      ${Object.entries(STATUSES).map(([k, v]) =>
+        `<button class="status-opt ${k === a.status ? "active" : ""}" data-status="${k}">
+           <i style="background:${v.color}"></i>${v.short}</button>`).join("")}
+    </div>
+
+    <label for="task-input">Despachar tarefa</label>
+    <input type="text" id="task-input" maxlength="180" placeholder="Ex.: revisar a tela de login"
+      value="${esc(a.status === "trabalhando" ? a.task : "")}">
+    <button class="panel-btn" id="btn-send-task">Despachar para ${esc(SHORT[a.id] || a.name)}</button>
+    <button class="panel-btn secondary" id="btn-clear-task">Liberar esta mesa</button>
+  `, "agent", st.color);
+  document.querySelectorAll(".status-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ns = btn.dataset.status;
+      setAgent(id, ns, ns === "livre" ? "" : a.task,
+        `${a.name} agora está ${STATUSES[ns].label.toLowerCase()}${a.task && ns !== "livre" ? ": " + a.task : ""}.`);
+      openAgent(id);
+      toast(`${a.name}: ${STATUSES[ns].label}`);
+    });
+  });
+  $("#btn-send-task").addEventListener("click", () => {
+    const task = $("#task-input").value.trim();
+    if (!task) { toast("Escreva a tarefa antes de despachar."); $("#task-input").focus(); return; }
+    setAgent(id, "trabalhando", task, `${a.name} começou a trabalhar: ${task}`);
+    closePanel();
+    toast(`Tarefa despachada para ${a.name}.`);
+  });
+  $("#btn-clear-task").addEventListener("click", () => {
+    setAgent(id, "livre", "", `${a.name} liberou a mesa e foi para o café.`);
+    closePanel();
+    toast(`${a.name} está livre no café.`);
+  });
+}
+function openDispatch() {
+  openPanel("Despachar tarefa", `
+    <p>Escolha o agente e escreva a tarefa. Ele caminha até a própria mesa e fica marcado como trabalhando.</p>
+    <label for="dispatch-agent">Agente</label>
+    <select id="dispatch-agent">
+      ${agents.map((a) => `<option value="${a.id}">${esc(a.name)} — ${STATUSES[a.status].label}</option>`).join("")}
+    </select>
+    <label for="dispatch-task">Tarefa</label>
+    <input type="text" id="dispatch-task" maxlength="180" placeholder="Ex.: corrigir o relatório mensal">
+    <button class="panel-btn" id="dispatch-send">Despachar</button>
+  `, "dispatch");
+  $("#dispatch-send").addEventListener("click", () => {
+    const id = $("#dispatch-agent").value;
+    const task = $("#dispatch-task").value.trim();
+    const a = agents.find((x) => x.id === id);
+    if (!task) { toast("Escreva a tarefa antes de despachar."); $("#dispatch-task").focus(); return; }
+    setAgent(id, "trabalhando", task, `${a.name} começou a trabalhar: ${task}`);
+    closePanel();
+    toast(`Tarefa despachada para ${a.name}.`);
+  });
+  $("#dispatch-task").focus();
+}
+function openTeam() {
+  openPanel("Equipe agora", `
+    <p>Toque num agente para ver a tarefa, mudar o status ou despachar trabalho.</p>
+    <h3>${agents.length} agentes</h3>
+    ${agents.map((a) => `
+      <button class="team-row" data-agent="${a.id}">
+        <span class="team-dot" style="background:${mix(a.color, "#3a3f4a", 0.35)}"></span>
+        <span class="grow"><b>${esc(a.name)}</b>
+        <small>${esc(a.task || a.role)}</small></span>
+        <span class="status-tag" style="color:${STATUSES[a.status].color};border-color:${STATUSES[a.status].color}">${STATUSES[a.status].short}</span>
+      </button>`).join("")}
+  `, "team");
+  document.querySelectorAll(".team-row").forEach((row) =>
+    row.addEventListener("click", () => openAgent(row.dataset.agent)));
+}
+function openMoves() {
+  openPanel("Movimento do escritório", `
+    <p>Registro local das mudanças de status e tarefas despachadas neste navegador.</p>
+    <h3>${moves.length} registro${moves.length === 1 ? "" : "s"}</h3>
+    ${moves.length ? moves.map((m) => `
+      <div class="move-row"><time>${new Date(m.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</time>
+      <span>${esc(m.text)}</span></div>`).join("")
+      : `<p class="empty-note">Nenhum movimento ainda.</p>`}
+  `, "moves");
+}
+function openHelp() {
+  openPanel("Como funciona", `
+    <p>Um andar aberto só: trabalhando na <b>própria mesa</b> do cubículo,
+    aguardando revisão junto ao <b>whiteboard</b>, bloqueado perto da
+    <b>coordenação</b> e livre ou concluído no <b>canto café</b>. Ao mudar
+    de status, o agente caminha pelo corredor até o novo lugar.</p>
+    <h3>Interações</h3>
+    <p>• Toque num personagem ou na plaquinha para ver a tarefa, mudar o status ou despachar trabalho.<br>
+    • <b>Despachar</b> manda uma tarefa para qualquer agente.<br>
+    • <b>Liberar mesas</b> deixa todo mundo livre no café.<br>
+    • Arraste o fundo para mover o mapa; roda do mouse ou pinça amplia onde você aponta; o botão ⌖ reenquadra o andar inteiro.</p>
+    <h3>Dados</h3>
+    <p>Os agentes e status iniciais ficam em <b>agents.json</b>. As alterações feitas
+    aqui são salvas só neste navegador (localStorage), sem simular atividade automática.</p>
+  `, "help");
+}
+function openSettings() {
+  openPanel("Configurações", `
+    <p>Preferências locais desta cópia do escritório.</p>
+    <button class="panel-btn secondary" id="cfg-fit">Enquadrar o andar inteiro</button>
+    <button class="panel-btn secondary" id="cfg-reset">Restaurar dados do agents.json</button>
+    <p class="empty-note" style="margin-top:14px">Restaurar apaga as alterações salvas neste navegador
+    e volta aos status e tarefas do arquivo agents.json.</p>
+  `, "settings");
+  $("#cfg-fit").addEventListener("click", () => { fitScene(true); closePanel(); });
+  $("#cfg-reset").addEventListener("click", async () => {
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+    moves = [];
+    for (const k of Object.keys(positions)) delete positions[k];
+    for (const k of Object.keys(walks)) delete walks[k];
+    prevSlots = {};
+    await loadState();
+    render(); closePanel();
+    toast("Dados restaurados do agents.json.");
+  });
+}
+function releaseAll() {
+  agents.forEach((a) => { a.status = "livre"; a.task = ""; });
+  logMove("Todas as mesas foram liberadas: a equipe está no café.");
+  saveState(); render(); closePanel();
+  toast("Todas as mesas liberadas. A equipe está no café.");
 }
 
 async function init() {
@@ -1269,30 +1650,46 @@ async function init() {
   }
   /* ?cenario=trabalhando|aguardando|bloqueado|cafe — prévia de lotação máxima */
   const cenario = new URLSearchParams(location.search).get("cenario");
-  if (cenario && ["trabalhando","aguardando","bloqueado","cafe"].includes(cenario)) {
+  if (cenario && ["trabalhando", "aguardando", "bloqueado", "cafe"].includes(cenario)) {
     agents.forEach((a, i) => {
       a.status = cenario === "cafe" ? (i % 2 ? "livre" : "concluido") : cenario;
       a.task = a.task || "Tarefa de exemplo";
     });
   }
   $("#loading").remove();
+  wasMobileViewport = isMobileViewport();
+  buildPlates();
   render();
   fitScene(true);
+  openDefault();
+  /* celular: diálogo começa recolhido; expande ao tocar num agente
+     ou no cabeçalho, liberando a altura para a cena */
+  if (isMobileViewport()) $("#panel").classList.add("minimized");
   bindStage();
   $("#btn-dispatch").addEventListener("click", openDispatch);
   $("#btn-team").addEventListener("click", openTeam);
   $("#btn-moves").addEventListener("click", openMoves);
   $("#btn-release").addEventListener("click", releaseAll);
-  $("#btn-help").addEventListener("click", openHelp);
-  $("#btn-settings").addEventListener("click", openSettings);
-  $("#btn-menu").addEventListener("click", openTeam);
+  $("#dialogue-reopen").addEventListener("click", () => openDefault());
   $("#zoom-in").addEventListener("click", () => zoomCenter(1.3));
   $("#zoom-out").addEventListener("click", () => zoomCenter(1 / 1.3));
   $("#zoom-fit").addEventListener("click", () => fitScene(true));
-  window.addEventListener("resize", () => fitScene(false));
+  window.addEventListener("resize", () => {
+    const mobile = isMobileViewport();
+    if (mobile !== wasMobileViewport) {
+      /* cruzou o breakpoint: troca viewBox/plaquinhas e reenquadra */
+      wasMobileViewport = mobile;
+      render();
+      fitScene(true);
+      if (mobile && panelMode === "default") $("#panel").classList.add("minimized");
+    } else {
+      refreshPlateContent();
+      fitScene(false);
+    }
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
 
-  /* ?walk=demo — despacha agentes entre salas para ver a caminhada */
+  /* ?walk=demo — muda status para ver a caminhada pelo corredor */
   if (new URLSearchParams(location.search).has("walk")) {
     setTimeout(() => {
       setAgent("design-ux", "trabalhando", "Nova tela aprovada");
@@ -1304,14 +1701,16 @@ async function init() {
   /* gancho de teste automatizado: ?autotest=1 exercita clique, liberar
      mesas (caminhada), zoom centrado, arrasto e reenquadrar */
   if (new URLSearchParams(location.search).has("autotest")) {
-    const first = document.querySelector(".agent");
+    const first = document.querySelector("#scene .agent");
     first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     const panelOk = !$("#panel").classList.contains("hidden") && $("#panel").textContent.includes("Despachar tarefa");
     closePanel();
     $("#btn-release").click();
     const c = counts();
     const releaseOk = c.livre === c.total && c.total === 14;
-    const walking = document.querySelectorAll(".agent.walking").length;
+    const walking = document.querySelectorAll("#scene .agent.walking").length;
+    const speeds = Object.values(walks).map((w) => w.speed);
+    const speedTxt = speeds.length ? `${Math.min(...speeds)}-${Math.max(...speeds)}` : "0";
     const wrap = $("#scene-wrap"), rect = wrap.getBoundingClientRect();
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
     zoomAt(cx, cy, 2.2);
@@ -1326,9 +1725,10 @@ async function init() {
     panX = 99999; panY = -99999; fitScene(false);
     const clampOk = Math.abs(panX) < 4000 && Math.abs(panY) < 3000;
     fitScene(true);
-    const fitOk = zoom === 1 && panX === 0 && panY === 0;
+    const fitOk = zoom === 1 && panX === 0 &&
+      panY === (isMobileViewport() ? mobileFitPanY() : 0);
     document.title = `AUTOTEST panel=${panelOk} release=${releaseOk} total=${c.total} ` +
-      `walking=${walking} zoom=${zoomOk} pan=${panOk} clamp=${clampOk} fit=${fitOk}`;
+      `walking=${walking} speed=${speedTxt} zoom=${zoomOk} pan=${panOk} clamp=${clampOk} fit=${fitOk}`;
     const div = document.createElement("div");
     div.id = "autotest-result";
     div.textContent = document.title;

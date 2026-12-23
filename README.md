@@ -1,20 +1,31 @@
 # Escritório dos Agentes
 
-Um escritório isométrico em pixel art para acompanhar uma equipe de agentes de
-desenvolvimento. Cada agente fica na sala do seu status, com personagem próprio,
-balão de estado e tarefa visível ao clicar.
+Um escritório pixel-art isométrico de **andar aberto único** para acompanhar
+uma equipe de agentes de desenvolvimento. O piso é um losango 2:1 sobre um
+fundo escuro, com paredes só atrás, cubículos de divisórias baixas
+verde-água, corredor central azul-acinzentado em diagonal, sala de
+coordenação à esquerda (tapete azul e mesa grande), whiteboard/reunião no
+fundo direito e canto café. Personagens adultos pequenos, plaquinhas pretas
+de nome + status colorido, caixa de diálogo estilo jogo no canto superior
+esquerdo e painel de controle no canto inferior direito.
 
-- **Desenvolvimento** (azul) — agentes trabalhando, digitando nas mesas
-- **Revisão / QA** (lilás) — agentes aguardando revisão, segurando o papel
-- **Reunião** (madeira) — agentes bloqueados, com alerta vermelho
-- **Café** (terracota) — agentes livres tomando café e concluídos comemorando
+A arte é 100% original, desenhada em código (SVG). Sem dependências e sem
+build: é só HTML, CSS e JavaScript.
 
-A arte é 100% original, desenhada em código (SVG). Sem dependências e sem build:
-é só HTML, CSS e JavaScript.
+## Onde cada status fica
 
-## Abrir no navegador
+Cada agente tem a própria mesa (14 postos); o status define onde ele fica:
 
-**https://gideony.github.io/tohub-escritorio-agentes/**
+- **Trabalhando** — sentado digitando na própria mesa (o Orquestrador, na
+  mesa de coordenação).
+- **Aguardando revisão** — em pé junto ao whiteboard, um deles apresentando.
+- **Bloqueado** — em pé diante da mesa de coordenação ou perto da reunião,
+  com plaquinha vermelha de cantos pulsantes.
+- **Concluído / Livre** — no canto café, com xícara, no sofá ou na mesinha.
+
+Ao mudar de status, o agente caminha pelo corredor até o novo lugar em ritmo
+natural (cerca de 240 px/s), desviando de mesas, divisórias e móveis — sem
+pular e sem teleportar (com `prefers-reduced-motion`, a chegada é direta).
 
 ## Como rodar localmente
 
@@ -28,24 +39,26 @@ npx serve .
 ```
 
 Depois abra `http://localhost:8000` no navegador. Funciona no computador e no
-celular: arraste o fundo para mover o mapa (mouse ou dedo), amplie com a roda
-do mouse centrada no cursor, pinça de dois dedos ou botões +/−, e reenquadre
-com o botão ⌖. Ao mudar de status, o agente caminha pelo piso até a nova sala,
-passando pela porta central — sem pular e sem teleportar.
+celular — no celular o andar inteiro abre enquadrado, sem cortar as laterais.
+Arraste o fundo para mover o mapa (mouse ou dedo), amplie com a roda do mouse
+centrada no cursor, pinça de dois dedos ou botões +/−, e reenquadre com o
+botão ⌖.
 
 ## Como usar
 
-- **Clique num personagem** para ver papel, status e tarefa, mudar o status ou
-  despachar uma tarefa para ele.
-- **Despachar** (barra inferior) manda uma tarefa para qualquer agente: ele vai
-  para o Desenvolvimento como "trabalhando".
+- **Clique num personagem ou na plaquinha** para abrir a caixa de diálogo com
+  papel, status e tarefa; ali dá para mudar o status ou despachar uma tarefa.
+- **Despachar** (painel de controle) manda uma tarefa para qualquer agente:
+  ele caminha até a própria mesa como "trabalhando".
 - **Equipe** lista os 14 agentes com status e tarefa.
 - **Movimento** mostra o registro local das mudanças.
-- **Liberar mesas** deixa todo mundo livre no Café.
+- **Liberar mesas** deixa todo mundo livre no café.
+- O **painel de controle** mostra os contadores reais por status e o estado
+  do andar (Operativo, Atenção ou Bloqueio).
 
 Nada é simulado automaticamente: os estados só mudam quando você muda. As
-alterações ficam salvas no `localStorage` do navegador; a engrenagem de
-configurações restaura os dados do `agents.json`.
+alterações ficam salvas no `localStorage` do navegador; a engrenagem na caixa
+de diálogo restaura os dados do `agents.json`.
 
 ## Editando os agentes
 
@@ -56,9 +69,9 @@ Os agentes, status e tarefas iniciais ficam em [`agents.json`](agents.json):
   "id": "front-end",
   "name": "Front-end",
   "role": "Telas e componentes",
-  "color": "#fb923c",
+  "color": "#b07a4e",
   "skin": "#f1c27d",
-  "hair": "#b45309",
+  "hair": "#6b4423",
   "hairStyle": "curly",
   "status": "trabalhando",
   "task": "Montando os componentes da tela"
@@ -66,29 +79,30 @@ Os agentes, status e tarefas iniciais ficam em [`agents.json`](agents.json):
 ```
 
 - `status`: `livre`, `trabalhando`, `aguardando`, `bloqueado` ou `concluido`
-  (define a sala, a pose e o balão do personagem).
+  (define o lugar, a pose e a plaquinha do personagem).
 - `hairStyle`: `curly`, `long`, `short`, `spiky`, `bun` ou `cap`.
-- `color`, `skin` e `hair` são cores hexadecimais da roupa, da pele e do cabelo.
+- `color` é a cor de acento (detalhes como gravata e crachá), `skin` a da pele
+  e `hair` a do cabelo; a roupa de cada papel tem paleta dessaturada própria
+  no `app.js`.
 
 ## Estrutura
 
 | Arquivo | O que é |
 | --- | --- |
-| `index.html` | HUD de jogo (topo e barra inferior) e painéis |
-| `styles.css` | Tema azul-marinho, animações e responsivo |
-| `app.js` | Cena SVG (salas, móveis, personagens) e interações |
+| `index.html` | HUD de jogo (diálogo, painel de controle, zoom) |
+| `styles.css` | Tema escuro, plaquinhas, animações e responsivo |
+| `app.js` | Cena isométrica SVG, circulação pelo corredor e interações |
 | `agents.json` | Agentes, status e tarefas iniciais |
+
+Para pré-visualizar a lotação máxima, abra com `?cenario=trabalhando`,
+`?cenario=aguardando`, `?cenario=bloqueado` ou `?cenario=cafe`.
 
 ## Nota
 
-Esta é a versão standalone e de código aberto. A versão viva usada no dia a dia
-roda dentro do Muse, ligada aos estados reais dos agentes; aqui os dados são
-locais e editáveis, sem nenhuma informação privada.
+Esta é a versão standalone e de código aberto. A versão viva usada no dia a
+dia roda dentro do Muse, ligada aos estados reais dos agentes; aqui os dados
+são locais e editáveis, sem nenhuma informação privada.
 
 ## Licença
 
 [MIT](LICENSE)
-
-Para pré-visualizar a lotação máxima de uma sala, abra com
-`?cenario=trabalhando`, `?cenario=aguardando`, `?cenario=bloqueado` ou
-`?cenario=cafe`: os 14 agentes vão para aquela sala em pontos fixos sobre o piso.
